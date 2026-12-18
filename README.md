@@ -1,4 +1,4 @@
-# tg-chat-agent
+# echo-not-me
 
 Per-chat Telegram autoresponder for Claude Code. It writes in your manner, keeps the conversation going and calls you when it should not answer itself.
 
@@ -6,7 +6,7 @@ Per-chat Telegram autoresponder for Claude Code. It writes in your manner, keeps
 Requires Node.js 22.13+, [Claude Code](https://claude.com/claude-code), a Telegram account. Optional: `jq` (stop at the Claude usage limit).
 
 ```bash
-git clone <this repo> tg-chat-agent && cd tg-chat-agent
+git clone <this repo> echo-not-me && cd echo-not-me
 npm run setup      # API keys, QR login, your accounts, registers the MCP server for this folder
 npm start          # opens Claude Code here
 ```

@@ -1,4 +1,4 @@
-# tg-chat-agent
+# echo-not-me
 
 Telegram autoresponder that writes in the owner's manner, configured per chat.
 The deterministic part (polling, delays, typing, limits, quiet hours, media, escalations, state) is `bin/tg.mjs`; Claude only writes the text of replies and the per-chat style.
