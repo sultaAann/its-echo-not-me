@@ -1,0 +1,48 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__telegram__telegram-status",
+      "mcp__telegram__telegram-read-messages",
+      "Bash(node bin/tg.mjs *)",
+      "Read(chats/**)",
+      "Edit(chats/**)"
+    ],
+    "deny": [
+      "Read(~/.mcp-telegram/**)",
+      "Edit(~/.mcp-telegram/**)",
+      "Bash(*.mcp-telegram*)",
+      "Bash(*daemon.sock*)",
+      "Bash(*mcp-telegram/dist/*)",
+      "Bash(*dist/index.js*)",
+      "Bash(*dist/cli.js*)",
+      "Bash(*qr-login*)",
+      "Bash(*@overpod/mcp-telegram*)",
+      "Bash(*mcp-telegram serve*)",
+      "Bash(*mcp-telegram login*)",
+      "Bash(*TELEGRAM_*)",
+      "Bash(*claude mcp*)",
+      "Edit(/.claude/statusline-usage.sh)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/lib/guard.mjs)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__telegram__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/telegram-guard.sh"
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/statusline-usage.sh",
+    "refreshInterval": 60
+  }
+}
