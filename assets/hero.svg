@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="460" viewBox="0 0 760 460" role="img" aria-label="Animated chat: echo keeps the conversation going, honestly says it is a bot when asked, and calls the owner">
+<style>
+.msg{font:500 16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.sys{font:500 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#9fb3c8}
+.tag{font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#6c8299;letter-spacing:.08em;text-transform:uppercase}
+.title{font:700 15px ui-monospace,SFMono-Regular,Menlo,monospace;fill:#6c8299}
+@keyframes k0{0%,4.62%{opacity:0;transform:translateY(8px)}6.54%,94%{opacity:1;transform:translateY(0)}98%,100%{opacity:0}}#m0{animation:k0 13s infinite ease-out;opacity:0}
+@keyframes k1{0%,11.54%{opacity:0;transform:translateY(8px)}13.46%,21.54%{opacity:1;transform:translateY(0)}22.69%,100%{opacity:0}}#m1{animation:k1 13s infinite ease-out;opacity:0}
+@keyframes k2{0%,21.54%{opacity:0;transform:translateY(8px)}23.46%,94%{opacity:1;transform:translateY(0)}98%,100%{opacity:0}}#m2{animation:k2 13s infinite ease-out;opacity:0}
+@keyframes k3{0%,33.85%{opacity:0;transform:translateY(8px)}35.77%,94%{opacity:1;transform:translateY(0)}98%,100%{opacity:0}}#m3{animation:k3 13s infinite ease-out;opacity:0}
+@keyframes k4{0%,44.62%{opacity:0;transform:translateY(8px)}46.54%,94%{opacity:1;transform:translateY(0)}98%,100%{opacity:0}}#m4{animation:k4 13s infinite ease-out;opacity:0}
+@keyframes k5{0%,56.15%{opacity:0;transform:translateY(8px)}58.08%,94%{opacity:1;transform:translateY(0)}98%,100%{opacity:0}}#m5{animation:k5 13s infinite ease-out;opacity:0}
+@keyframes k6{0%,69.23%{opacity:0;transform:translateY(8px)}71.15%,94%{opacity:1;transform:translateY(0)}98%,100%{opacity:0}}#m6{animation:k6 13s infinite ease-out;opacity:0}
+</style>
+<rect width="760" height="460" rx="22" fill="#0e1621"/>
+<circle cx="26" cy="20" r="5" fill="#ff5f57"/><circle cx="44" cy="20" r="5" fill="#febc2e"/><circle cx="62" cy="20" r="5" fill="#28c840"/>
+<text x="380" y="25" text-anchor="middle" class="title">its-echo-not-me</text>
+<g id="m0"><rect x="40" y="44" width="179" height="44" rx="18" fill="#182533"/><text x="58" y="72" class="msg" fill="#e9f1f8">hey, how are you?</text></g>
+<g id="m1"><rect x="636" y="102" width="84" height="44" rx="18" fill="#2b5278"/><circle cx="654" cy="124" r="5" fill="#cfe3f7"><animate attributeName="opacity" values="0.3;1;0.3" dur="1s" begin="0s" repeatCount="indefinite"/></circle><circle cx="672" cy="124" r="5" fill="#cfe3f7"><animate attributeName="opacity" values="0.3;1;0.3" dur="1s" begin="0.2s" repeatCount="indefinite"/></circle><circle cx="690" cy="124" r="5" fill="#cfe3f7"><animate attributeName="opacity" values="0.3;1;0.3" dur="1s" begin="0.4s" repeatCount="indefinite"/></circle></g>
+<g id="m2"><rect x="432" y="102" width="288" height="44" rx="18" fill="#2b5278"/><text x="450" y="130" class="msg" fill="#e9f1f8">fine, you? what are you up to?</text><text x="716" y="162" text-anchor="end" class="tag">echo</text></g>
+<g id="m3"><rect x="40" y="176" width="246" height="44" rx="18" fill="#182533"/><text x="58" y="204" class="msg" fill="#e9f1f8">wait... are you a bot? 🤨</text></g>
+<g id="m4"><rect x="222" y="234" width="498" height="44" rx="18" fill="#2b5278"/><text x="240" y="262" class="msg" fill="#e9f1f8">its-echo-not-me 🤖 github.com/sultaAann/its-echo-not-me</text><text x="716" y="294" text-anchor="end" class="tag">echo</text></g>
+<g id="m5"><rect x="175" y="308" width="410" height="34" rx="17" fill="#1f2c3a" stroke="#3a4a5c"/><text x="380" y="330" text-anchor="middle" class="sys">echo → you: they asked if it’s a bot · chat paused</text></g>
+<g id="m6"><rect x="432" y="360" width="288" height="44" rx="18" fill="#e8a33d"/><text x="450" y="388" class="msg" fill="#1a1206">haha yes, it's echo, not me 😅</text><text x="716" y="420" text-anchor="end" class="tag">you</text></g>
+</svg>

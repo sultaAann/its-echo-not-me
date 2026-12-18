@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img" aria-label="Two-panel meme: you are stuck in a meeting, echo keeps the chat alive">
+<style>
+.h{font:800 20px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#e9f1f8}
+.s{font:500 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#9fb3c8}
+.e{font:400 64px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.b{font:500 15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;fill:#e9f1f8}
+@keyframes z{0%,100%{opacity:.2;transform:translate(0,0)}50%{opacity:1;transform:translate(6px,-8px)}}
+.zz{animation:z 2.4s infinite ease-in-out;font:800 22px ui-monospace,Menlo,monospace;fill:#6c8299}
+@keyframes pop{0%,20%{opacity:0}30%,90%{opacity:1}100%{opacity:0}}
+.p1{animation:pop 6s infinite}.p2{animation:pop 6s infinite 1s;opacity:0}.p3{animation:pop 6s infinite 2s;opacity:0}
+</style>
+<rect width="760" height="260" rx="22" fill="#0e1621"/>
+<rect x="16" y="16" width="356" height="228" rx="16" fill="#141e2a"/>
+<rect x="388" y="16" width="356" height="228" rx="16" fill="#141e2a"/>
+<text x="194" y="52" text-anchor="middle" class="h">you, in a 2h meeting</text>
+<text x="194" y="150" text-anchor="middle" class="e">😵‍💫</text>
+<text x="194" y="214" text-anchor="middle" class="s">laptop open, Telegram closed</text>
+<text x="566" y="52" text-anchor="middle" class="h">your echo, same 2h</text>
+<g class="p1"><rect x="420" y="76" width="200" height="38" rx="16" fill="#182533"/><text x="436" y="100" class="b">как день? 👀</text></g>
+<g class="p2"><rect x="520" y="124" width="196" height="38" rx="16" fill="#2b5278"/><text x="536" y="148" class="b">норм, а у тебя как?</text></g>
+<g class="p3"><rect x="420" y="172" width="250" height="38" rx="16" fill="#182533"/><text x="436" y="196" class="b">тоже норм, работаю 🙌</text></g>
+</svg>
