@@ -1,0 +1,25 @@
+{
+  "name": "tg-chat-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Per-chat Telegram autoresponder: deterministic engine + Claude Code for the text only",
+  "bin": {
+    "tg": "bin/tg.mjs"
+  },
+  "scripts": {
+    "setup": "npm install --no-audit --no-fund && node scripts/setup.mjs",
+    "start": "claude",
+    "watch": "node bin/tg.mjs watch",
+    "list": "node bin/tg.mjs list",
+    "status": "node bin/tg.mjs status"
+  },
+  "dependencies": {
+    "@overpod/mcp-telegram": "^1.49.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "yaml": "^2.8.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
