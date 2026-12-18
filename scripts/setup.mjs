@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// One-time setup: owner config, Telegram login (QR), MCP server registration for this project.
+import { createInterface } from "node:readline/promises";
+import { existsSync, writeFileSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { homedir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const SERVER_DIR = join(ROOT, "node_modules", "@overpod", "mcp-telegram", "dist");
+const OWNER = join(ROOT, "config", "owner.yaml");
+let rl = createInterface({ input: process.stdin, output: process.stdout });
+const has = (cmd) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
+const ask = async (q, def = "") => (await rl.question(def ? `${q} [${def}]: ` : `${q}: `)).trim() || def;
+const yes = async (q, def = true) => /^y|^д/i.test(await ask(`${q} (y/n)`, def ? "y" : "n"));
+async function askHidden(q) {
+  rl.close();
+  const stdin = process.stdin;
+  const value = await new Promise((resolve) => {
+    let s = "";
+    if (!stdin.isTTY) {
+      process.stdout.write(q);
+      stdin.resume();
+      stdin.once("data", (b) => { stdin.pause(); resolve(String(b).split(/\r?\n/)[0]); });
+      return;
+    }
+    stdin.setRawMode(true);
+    process.stdout.write(q);
+    stdin.resume();
+    const onData = (buf) => {
+      for (const ch of String(buf)) {
+        const code = ch.charCodeAt(0);
+        if (ch === "\r" || ch === "\n") {
+          stdin.off("data", onData); stdin.setRawMode(false); stdin.pause();
+          process.stdout.write("\n");
+          return resolve(s);
+        }
+        if (code === 3) { stdin.setRawMode(false); process.exit(130); }
+        if (code === 127 || code === 8) { if (s) { s = s.slice(0, -1); process.stdout.write("\b \b"); } continue; }
+        s += ch;
+        process.stdout.write("*");
+      }
+    };
+    stdin.on("data", onData);
+  });
+  rl = createInterface({ input: process.stdin, output: process.stdout });
+  return value.trim();
+}
+const username = (s) => "@" + s.trim().replace(/^@/, "");
+const fail = (m) => { console.error("\n✗ " + m); process.exit(1); };
+
+console.log("tg-chat-agent setup\n");
+const [maj, min] = process.versions.node.split(".").map(Number);
+if (maj < 22 || (maj === 22 && min < 13)) fail("Node.js 22.13+ is required (built-in SQLite)");
+if (!existsSync(join(SERVER_DIR, "index.js"))) fail("dependencies are missing: run npm install");
+if (!has("claude")) fail("Claude Code CLI not found: https://claude.com/claude-code");
+if (!has("jq")) console.warn("! jq not found: the Claude usage limit in the status line will not work (brew install jq / apt install jq)");
+
+console.log("1/3 Telegram API keys: https://my.telegram.org → API development tools → create app");
+const apiId = await ask("api_id");
+const apiHash = await ask("api_hash");
+if (!/^\d+$/.test(apiId) || !/^[0-9a-f]{32}$/i.test(apiHash)) fail("api_id must be a number and api_hash 32 hex characters");
+const env = { ...process.env, TELEGRAM_API_ID: apiId, TELEGRAM_API_HASH: apiHash };
+
+const session = process.env.TELEGRAM_SESSION_PATH ?? join(homedir(), ".mcp-telegram", "session");
+console.log("\n2/3 Telegram login");
+if (!existsSync(session) || (await yes("A session already exists. Log in again?", false))) {
+  const password = process.env.TELEGRAM_2FA_PASSWORD ?? (await askHidden("Two-step verification (cloud) password, empty if none: "));
+  console.log("Scan the QR code: Telegram → Settings → Devices → Link Desktop Device");
+  const loginEnv = password ? { ...env, TELEGRAM_2FA_PASSWORD: password } : env;
+  // Used only by this login process to answer Telegram's SRP challenge; never written to disk.
+  const login = spawnSync(process.execPath, [join(SERVER_DIR, "cli.js"), "login"], { stdio: "inherit", env: loginEnv });
+  if (login.status !== 0) fail("login failed");
+}
+
+console.log("\n3/3 Owner settings (config/owner.yaml)");
+if (!existsSync(OWNER) || (await yes("config/owner.yaml exists. Overwrite?", false))) {
+  const self = username(await ask("Your Telegram @username (the account the bot writes from)"));
+  const esc = username(await ask("Where to call you (@username of your second account)"));
+  const tz = await ask("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const quiet = await ask("Quiet hours, no messages from-to", "0-9");
+  const [qf, qt] = quiet.split("-").map(Number);
+  const stop = await ask("Stop at Claude usage %", "70");
+  const tpl = readFileSync(join(ROOT, "config", "owner.example.yaml"), "utf8")
+    .replace(/^self_username:.*$/m, `self_username: "${self}"`)
+    .replace(/^escalation_chat:.*$/m, `escalation_chat: "${esc}"`)
+    .replace(/^timezone:.*$/m, `timezone: "${tz}"`)
+    .replace(/^quiet_hours:.*$/m, `quiet_hours: [${qf || 0}, ${qt || 0}]`)
+    .replace(/^usage_stop_percent:.*$/m, `usage_stop_percent: ${Number(stop) || 70}`)
+    .replace(/^# Copy to.*\n/m, "");
+  writeFileSync(OWNER, tpl);
+}
+
+const MEMORY = join(ROOT, "config", "memory.md");
+if (!existsSync(MEMORY)) writeFileSync(MEMORY, readFileSync(join(ROOT, "config", "memory.example.md"), "utf8"));
+
+spawnSync("claude", ["mcp", "remove", "telegram", "-s", "local"], { cwd: ROOT, stdio: "ignore" });
+const add = spawnSync("claude", [
+  "mcp", "add", "telegram", "-s", "local",
+  "-e", `TELEGRAM_API_ID=${apiId}`, "-e", `TELEGRAM_API_HASH=${apiHash}`,
+  "--", process.execPath, join(SERVER_DIR, "index.js"),
+], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+if (add.status !== 0) fail("could not register the MCP server (claude mcp add)");
+
+rl.close();
+console.log(`
+✓ Done. Next:
+  npm start                 opens Claude Code here
+  /chat-add @friend         add a chat, export samples, build its style
+  /chat-start               start answering
+`);

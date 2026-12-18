@@ -1,0 +1,14 @@
+node_modules/
+mcp-telegram/
+config/owner.yaml
+config/memory.md
+chats/*
+!chats/_example/
+state/
+explore/
+.claude/settings.local.json
+.claude/telegram-allowed-chats
+.claude/telegram-read-only-chats
+*.log
+.claude/scheduled_tasks.lock
+.env*

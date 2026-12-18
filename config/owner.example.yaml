@@ -1,0 +1,14 @@
+# Copy to config/owner.yaml (gitignored) and fill in.
+# Account the bot runs as (its own outgoing messages are recognised by this username).
+self_username: "@your_main_account"
+# Where the bot calls you (escalations). Usually your second account.
+escalation_chat: "@your_second_account"
+escalation_prefix: "[бот]"
+timezone: "Asia/Dushanbe"
+# No messages are sent between these hours (local time in timezone): [from, to)
+quiet_hours: [0, 9]
+# Stop everything when Claude plan usage (5h or 7d) reaches this percent
+usage_stop_percent: 70
+poll_seconds: 20
+# Path to mcp-telegram's dist/index.js; empty = node_modules/@overpod/mcp-telegram
+server: ""

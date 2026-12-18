@@ -1,0 +1,30 @@
+# chats/<username>/chat.yaml — one folder per chat. Copy with: node bin/tg.mjs add @username
+enabled: true
+# reply: the bot answers; read: only read (e.g. a style reference)
+mode: reply
+# How many bot messages in a row before it stops and calls you
+max_messages: 6
+# Random delay before answering, seconds [min, max]; quick replies use burst_delay
+delay_seconds: [1, 30]
+burst_delay_seconds: [2, 5]
+# How many real messages to export as style samples (node bin/tg.mjs export)
+samples: 100
+# Other chats whose history is also used as style samples (read-only)
+style_from: []
+# Do not write again if your last message is unanswered longer than this
+silence_minutes: 30
+# Start a conversation if the peer's last message is older than this (0 = never)
+initiative_hours: 6
+initiative_per_day: 1
+# Answer "how are you / and you?" yourself without calling the owner
+small_talk: true
+# careful: any specific question about the owner goes to the owner, even if memory has the answer
+# auto: answer questions about the owner from memory (config/memory.md + facts.md); call the owner only
+#       when memory has no answer or for the always-escalate cases (bot?, money, meetings, conflict, media)
+autonomy: careful
+# stickers: sometimes | always | never ; the owner is notified either way
+stickers: sometimes
+# media (photo, voice, video, file): escalate | ignore
+media: escalate
+# Free-form instructions for this chat (tone, topics to avoid, language)
+notes: ""
