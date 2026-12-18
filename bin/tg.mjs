@@ -13,6 +13,7 @@ import { explore } from "../lib/explore.mjs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = ([a, b]) => a + Math.random() * (b - a);
 const out = (x) => console.log(typeof x === "string" ? x : JSON.stringify(x));
+const BOT_QUESTION = /(?:^|[^\p{L}])(?:ты|вы|это)[^?]{0,25}(?<!\p{L})(?:(?:бот|ии|ai|робот|robot|агент|agent|chat ?gpt|gpt|claude|автоответчик)(?!\p{L})|нейросет\p{L}*)|(?:are|r) (?:you|u)[^?]{0,15}(?:bot|ai|robot|agent|gpt|human|real)(?!\p{L})|is (?:this|it) (?:a |an )?(?:bot|ai|robot|agent)(?!\p{L})/iu;
 const MEDIA_KINDS = new Set(["photo", "video", "voice", "audio", "document", "file", "round", "video_note", "gif", "animation"]);
 
 function flags(argv) {
@@ -248,6 +249,14 @@ const commands = {
     try { out(await explore(tg, pos[0] ?? "active", opt)); } finally { await tg.close(); }
   },
 
+  // Honest answer to "are you a bot?", then call the owner and pause.
+  async disclose({ pos, opt }) {
+    const n = norm(pos[0]);
+    const tg = new Telegram();
+    try { out(await disclose(tg, loadChat(n), loadOwner(), Number(opt.seen ?? 0), pos.slice(1).join(" "))); }
+    finally { await tg.close(); }
+  },
+
   async seen({ pos }) {
     const n = norm(pos[0]); const s = loadState(n);
     s.last_seen = Math.max(s.last_seen, Number(pos[1])); saveState(n, s);
@@ -331,6 +340,11 @@ async function watchChat(tg, c, owner, emitted) {
   }
   if (s.paused) { done(); log(n, `paused, skipped #${peer.map((m) => m.id).join(",")}`); return; }
 
+  const botQ = peer.filter((m) => m.kind === "text" && BOT_QUESTION.test(m.text)).at(-1);
+  if (botQ) {
+    await disclose(tg, c, owner, maxId, botQ.text);
+    return;
+  }
   const media = peer.filter((m) => MEDIA_KINDS.has(m.kind));
   if (media.length && c.media === "escalate") {
     await escalate(tg, n, `прислали ${media.map((m) => m.kind).join(", ")} (#${media.at(-1).id}) — посмотри сам`);
@@ -355,6 +369,22 @@ async function watchChat(tg, c, owner, emitted) {
   emitted[n] = key;
   saveState(n, s);
   out(`NEW @${n} #${rest.at(-1).id} (${rest.length} msg)`);
+}
+
+async function disclose(tg, c, owner, seenId, question = "") {
+  const n = c.name;
+  await sleep(1000 * rand(c.burst_delay_seconds));
+  await tg.typing(n);
+  await sleep(1500);
+  const id = await tg.send(n, owner.disclosure);
+  let s = loadState(n);
+  s.sent_ids.push(id);
+  if (seenId) s.last_seen = Math.max(s.last_seen, seenId, id);
+  saveState(n, s);
+  saveMessage({ chat: n, tg_id: id, direction: "out", by_bot: true, type: "disclosure", sender: owner.self_username, text: owner.disclosure, tg_date: new Date().toISOString(), autonomy: c.autonomy });
+  const esc = await escalate(tg, n, `спросили, бот ли это${question ? `: «${question.slice(0, 100)}»` : ""} — я ответил «its-echo-not-me» со ссылкой, дальше ты`);
+  log(n, `disclosed #${id}`);
+  return { chat: "@" + n, disclosure: id, escalation: esc };
 }
 
 function applyProposal(p, where) {
@@ -401,7 +431,7 @@ async function watchMemoryReplies(tg, owner) {
 
 const [cmd, ...argv] = process.argv.slice(2);
 if (!commands[cmd]) {
-  console.error("usage: tg <status|list|add|set|pause|resume|export|context|send|escalate|memory|db|explore|seen|watch> ...");
+  console.error("usage: tg <status|list|add|set|pause|resume|export|context|send|escalate|disclose|memory|db|explore|seen|watch> ...");
   process.exit(2);
 }
 try { await commands[cmd](flags(argv)); }

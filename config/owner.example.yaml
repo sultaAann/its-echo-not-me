@@ -4,7 +4,9 @@ self_username: "@your_main_account"
 # Where the bot calls you (escalations). Usually your second account.
 escalation_chat: "@your_second_account"
 escalation_prefix: "[бот]"
-timezone: "Asia/Dushanbe"
+# Sent as-is when someone asks "are you a bot / AI / agent?" (the bot never pretends to be you)
+disclosure: "its-echo-not-me 🤖 автоответчик, хозяин аккаунта ответит сам — https://github.com/sultaAann/its-echo-not-me"
+timezone: "Europe/Berlin"
 # No messages are sent between these hours (local time in timezone): [from, to)
 quiet_hours: [0, 9]
 # Stop everything when Claude plan usage (5h or 7d) reaches this percent
