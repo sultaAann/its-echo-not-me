@@ -50,7 +50,7 @@ async function askHidden(q) {
 const username = (s) => "@" + s.trim().replace(/^@/, "");
 const fail = (m) => { console.error("\n✗ " + m); process.exit(1); };
 
-console.log("echo-not-me setup\n");
+console.log("its-echo-not-me setup\n");
 const [maj, min] = process.versions.node.split(".").map(Number);
 if (maj < 22 || (maj === 22 && min < 13)) fail("Node.js 22.13+ is required (built-in SQLite)");
 if (!existsSync(join(SERVER_DIR, "index.js"))) fail("dependencies are missing: run npm install");

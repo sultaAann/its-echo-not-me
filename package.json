@@ -1,5 +1,5 @@
 {
-  "name": "echo-not-me",
+  "name": "its-echo-not-me",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -21,5 +21,18 @@
   },
   "engines": {
     "node": ">=22.13"
-  }
+  },
+  "license": "MIT",
+  "keywords": [
+    "telegram",
+    "claude-code",
+    "autoresponder",
+    "mcp",
+    "chatbot"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sultaAann/its-echo-not-me.git"
+  },
+  "homepage": "https://github.com/sultaAann/its-echo-not-me"
 }
