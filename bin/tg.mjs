@@ -15,6 +15,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = ([a, b]) => a + Math.random() * (b - a);
 const out = (x) => console.log(typeof x === "string" ? x : JSON.stringify(x));
 const USAGE_MAX_AGE_S = 15 * 60;
+const LIVE_MS = 3 * 60000;
+const CURIOUS = { on: { persona: "curious", initiative_hours: 2, initiative_per_day: 3 }, off: { persona: "normal", initiative_hours: 6, initiative_per_day: 1 } };
 const MEDIA_KINDS = new Set(["photo", "video", "voice", "audio", "document", "file", "round", "video_note", "gif", "animation"]);
 
 function flags(argv) {
@@ -134,6 +136,15 @@ const commands = {
     out({ chat: "@" + n, set: patch });
   },
 
+  // curious @u on|off: proactive persona (asks about them, revives the chat after 2h, up to 3 openers a day).
+  curious({ pos }) {
+    const n = norm(pos[0]);
+    const preset = CURIOUS[pos[1]];
+    if (!preset) throw new Error("curious @u on|off");
+    saveChatConfig(n, preset);
+    out({ chat: "@" + n, set: preset });
+  },
+
   pause({ pos }) {
     const n = norm(pos[0]); const s = loadState(n);
     s.paused = true; s.paused_reason = pos.slice(1).join(" ") || "manual"; saveState(n, s); log(n, "paused manually");
@@ -173,7 +184,7 @@ const commands = {
     try {
       const msgs = await tg.read(n, Number(opt.limit ?? 15));
       const parts = [
-        `chat @${n} | mode ${c.mode} | autonomy ${c.autonomy} | sent ${s.sent_count}/${c.max_messages} | paused ${s.paused}${s.paused_reason ? " (" + s.paused_reason + ")" : ""} | small_talk ${c.small_talk} | stickers ${c.stickers} | quiet_now ${inQuietHours(owner)}`,
+        `chat @${n} | mode ${c.mode} | persona ${c.persona} | autonomy ${c.autonomy} | sent ${s.sent_count}/${c.max_messages} | paused ${s.paused}${s.paused_reason ? " (" + s.paused_reason + ")" : ""} | small_talk ${c.small_talk} | stickers ${c.stickers} | quiet_now ${inQuietHours(owner)}`,
         c.notes ? `notes: ${c.notes}` : "",
         "## memory: this chat (facts.md)", mem.chat || "(empty)",
         "## memory: shared (config/memory.md)", mem.shared || "(empty)",
@@ -213,7 +224,14 @@ const commands = {
       } else if (last && mine(last) && ageMin > c.silence_minutes) {
         throw new Error(`last message is ours and ${Math.round(ageMin)} min old: waiting for the peer`);
       }
-      const delay = 1000 * (opt.now ? rand(c.burst_delay_seconds) : rand(c.delay_seconds));
+      // The delay counts from the peer's message, so time spent polling and writing the reply is part of it.
+      // A live back-and-forth (they answered our message within LIVE_MS) gets the short burst delay.
+      const peerLast = msgs.filter((m) => !mine(m)).at(-1);
+      const before = peerLast && msgs.filter((m) => m.id < peerLast.id).at(-1);
+      const live = Boolean(peerLast && before && mine(before) && Date.parse(peerLast.date) - Date.parse(before.date) < LIVE_MS);
+      const target = 1000 * rand(opt.now || live ? c.burst_delay_seconds : c.delay_seconds);
+      const waited = peerLast && !opt.initiative ? Math.max(0, Date.now() - Date.parse(peerLast.date)) : 0;
+      const delay = Math.max(0, target - waited);
       await sleep(delay);
       s = check();
       const trigger = msgs.filter((m) => m.id > s.last_seen && !mine(m)).map((m) => m.id);
@@ -226,7 +244,8 @@ const commands = {
         recordSent(n, id);
         ids.push(id);
         saveMessage({ chat: n, tg_id: id, direction: "out", by_bot: true, type: opt.initiative ? "initiative" : "reply", sender: self, text: t,
-          tg_date: new Date().toISOString(), reply_to: trigger, delay_ms: Math.round(delay), autonomy: c.autonomy });
+          tg_date: new Date().toISOString(), reply_to: trigger, delay_ms: Math.round(delay), autonomy: c.autonomy,
+          meta: { target_ms: Math.round(target), live, persona: c.persona } });
       }
       await tg.markRead(n);
       s = updateState(n, (x) => {

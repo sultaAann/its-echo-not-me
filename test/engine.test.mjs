@@ -141,6 +141,27 @@ test("the escalation chat is answered only in test_mode", () => {
   rmSync(join(dir, "chats", "owner_call"), { recursive: true });
 });
 
+test("curious on|off sets the persona preset", () => {
+  assert.equal(tg("curious", "@friend_one", "on").code, 0);
+  let yaml = readFileSync(join(dir, "chats", "friend_one", "chat.yaml"), "utf8");
+  assert.match(yaml, /^persona: curious$/m);
+  assert.match(yaml, /^initiative_hours: 2$/m);
+  assert.match(tg("curious", "@friend_one").err, /on\|off/);
+  tg("curious", "@friend_one", "off");
+  yaml = readFileSync(join(dir, "chats", "friend_one", "chat.yaml"), "utf8");
+  assert.match(yaml, /^persona: normal$/m);
+});
+
+test("reply delay counts from the peer's message", () => {
+  tg("resume", "@friend_one");
+  tg("set", "@friend_one", "delay_seconds=20,20");
+  push("friend_one", "Friend (@friend_one)", "ну что там?", 0.5);
+  const t0 = Date.now();
+  assert.equal(tg("send", "@friend_one", "--", "да пока ничего").code, 0);
+  assert.ok(Date.now() - t0 < 10000, "waited the full delay again");
+  tg("set", "@friend_one", "delay_seconds=0,0");
+});
+
 test("initiative is limited per day", () => {
   tg("add", "@friend_two", "--mode", "reply");
   tg("set", "@friend_two", "delay_seconds=0,0", "burst_delay_seconds=0,0");

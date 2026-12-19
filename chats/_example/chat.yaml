@@ -4,7 +4,8 @@ enabled: true
 mode: reply
 # Bot messages since you last wrote here yourself (or resume); then it stops and calls you
 max_messages: 6
-# Random delay before answering, seconds [min, max]; quick replies use burst_delay
+# Reply delay, seconds [min, max], counted from the peer's message (so Claude's writing time is included).
+# A live back-and-forth (they answered within 3 min) and --now use burst_delay instead.
 delay_seconds: [1, 30]
 burst_delay_seconds: [2, 5]
 # How many real messages to export as style samples (node bin/tg.mjs export)
@@ -22,6 +23,10 @@ small_talk: true
 # auto: answer questions about the owner from memory (config/memory.md + facts.md); call the owner only
 #       when memory has no answer or for the always-escalate cases (bot?, money, meetings, conflict, media)
 autonomy: careful
+# normal: answers and keeps the topic going
+# curious: takes the lead, asks about them and follows up on what they said; quick switch:
+#          node bin/tg.mjs curious @u on|off (also sets initiative_hours 2 / per_day 3, off: 6 / 1)
+persona: normal
 # stickers: sometimes | always | never ; the owner is notified either way
 stickers: sometimes
 # media (photo, voice, video, file): escalate | ignore
