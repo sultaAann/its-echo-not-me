@@ -35,6 +35,8 @@ Then it pings you and goes quiet until you take over.
 | 🎛️ **Per-chat everything** | Limits, delays, quiet hours, autonomy, notes: one `chat.yaml` per person |
 | 🧠 **Memory that asks first** | When you answer a question yourself, echo asks *"remember this?"* and only saves it after your «да» |
 | 🙋 **Two autonomy modes** | `careful` calls you on any personal question; `auto` answers from memory and calls you only when it has no answer |
+| 👀 **Curious mode** | One command makes echo take the lead: it asks about them, follows up on what they said, and revives a quiet chat |
+| ⏱️ **Human timing** | Random delay counted from *their* message, a short one in a live back-and-forth, "typing…" before each reply |
 | 🔔 **Calls you when it matters** | Bot questions, money, meetings, conflicts, photos and voice notes all go to your second account |
 | 💸 **Cheap** | A deterministic engine does polling, delays, typing, limits and escalations. Claude only writes the text, so a quiet chat costs **0 tokens** |
 | 🗄️ **Full log** | Every message echo sends or reads goes to SQLite (`state/bot.db`) |
@@ -55,8 +57,26 @@ Then in Claude Code:
 ```text
 /chat-add @friend              add a chat, read its history, build style.md
 /chat-set @friend autonomy=auto max_messages=10
+/chat-curious @friend on       optional: echo leads the conversation
 /chat-start                    echo is live 🎉
+/chat-stop                     pause everything
 ```
+
+A new chat starts read-only and switches to replying once its `style.md` is built, so echo never answers without knowing your manner.
+
+<details>
+<summary><b>🧪 Only two accounts? Use test mode</b></summary>
+
+Normally echo calls you in your second account and never answers there. To try it with just two accounts, set `test_mode: true` in `config/owner.yaml` (setup asks too), add the second account as a chat and write to your main account from it:
+
+```text
+/chat-add @your_second_account
+/chat-start
+```
+
+Replies and calls then land in the same chat. Turn it off for real use.
+
+</details>
 
 > 🔑 Get `api_id` / `api_hash` at [my.telegram.org](https://my.telegram.org) → *API development tools*. Keys go only into Claude Code's local config, never into the repo.
 
@@ -72,10 +92,10 @@ flowchart LR
     ENG --> DB[(SQLite log)]
 ```
 
-1. **`tg watch`** polls your configured chats every 20 s. No AI involved.
+1. **`tg watch`** polls your configured chats every 5 s. No AI involved, no tokens.
 2. It handles the boring cases itself: quiet hours, message limit, media → call you, stickers, *"are you a bot?"* → honest disclosure.
 3. Only when a real reply is needed does it wake Claude with `NEW @friend`.
-4. Claude reads a compact `tg context` (style, memory, last 15 messages) and replies with `tg send`. The engine adds a random delay, shows typing, sends, and logs everything.
+4. Claude reads a compact `tg context` (style, memory, last 15 messages) and replies with `tg send`. The engine waits out the rest of the random delay (counted from their message, so Claude's writing time is part of it), shows typing, sends, and logs everything.
 
 ## 🎛️ Per-chat config
 
@@ -96,19 +116,37 @@ config/
 
 | key | default | what it does |
 |---|---|---|
-| `mode` | `reply` | `reply` or `read` (style reference only) |
+| `enabled` | `true` | `false` turns the chat off completely |
+| `mode` | `read` for new chats | `reply` or `read` (style reference only); `/chat-add` switches to `reply` after the style is built |
 | `autonomy` | `careful` | `careful` / `auto` (see below) |
 | `persona` | `normal` | `curious`: takes the lead, asks about them, revives the chat. Quick switch: `/chat-curious @friend on` |
 | `max_messages` | `6` | bot messages since you last wrote in the chat yourself (or `resume`); then it stops and calls you |
-| `delay_seconds` | `[1, 30]` | random delay before replying |
+| `delay_seconds` | `[1, 30]` | random reply delay, counted from their message |
+| `burst_delay_seconds` | `[2, 5]` | delay in a live back-and-forth (they answered within 3 min) and between your 2-3 messages |
 | `samples` | `100` | how many real messages to learn the style from |
 | `style_from` | `[]` | other chats to borrow style from (read-only) |
 | `silence_minutes` | `30` | never double-text after this |
 | `initiative_hours` | `6` | start a conversation after this much silence (0 = never) |
+| `initiative_per_day` | `1` | at most this many openers a day (`curious on` sets 2 h / 3 a day) |
 | `small_talk` | `true` | answer "how are you" itself |
 | `stickers` | `sometimes` | `sometimes` / `always` / `never` reply to stickers |
 | `media` | `escalate` | photos, voice, video → call you |
 | `notes` | `""` | free-form instructions for this chat |
+
+</details>
+
+<details>
+<summary><b>owner.yaml keys</b></summary>
+
+| key | default | what it does |
+|---|---|---|
+| `self_username` | | the account echo writes from |
+| `escalation_chat` | | where echo calls you (your second account) |
+| `disclosure` | its-echo-not-me + repo link | the answer to *"are you a bot?"* |
+| `timezone`, `quiet_hours` | system, `[0, 9]` | no messages to anyone in these hours |
+| `usage_stop_percent` | `70` | stop when your Claude plan usage reaches it |
+| `poll_seconds` | `5` | how often chats are checked (free: no tokens) |
+| `test_mode` | `false` | let echo also answer in the escalation chat (testing with two accounts) |
 
 </details>
 
@@ -126,6 +164,10 @@ Some cases always go to you, in any mode: *"are you a bot?"*, money and codes, m
 ```bash
 node bin/tg.mjs status                     # connection, chats, Claude usage
 node bin/tg.mjs list                       # chats and their state
+node bin/tg.mjs add @friend [--mode reply] # new chat (read-only by default)
+node bin/tg.mjs set @friend max_messages=10 delay_seconds=5,20
+node bin/tg.mjs curious @friend on|off     # proactive persona
+node bin/tg.mjs pause @friend | resume @friend   # resume also resets the message counter
 node bin/tg.mjs export @friend --limit 200 [--from @other]
 node bin/tg.mjs memory list|approve N|reject N|add -- "В: … → О: …"
 node bin/tg.mjs db stats                   # what echo has sent
@@ -146,10 +188,15 @@ node bin/tg.mjs explore largest --top 10
 
 ## 🤝 Contributing
 
-Develop in the repo and test live in a separate install: `npm run build` copies your working tree to `build/its-echo-not-me`, where you run `npm run setup` and `claude`. Details, `test_mode` and `npm test` are in CONTRIBUTING.md.
+PRs welcome! Code lives in the repo, live testing happens in a separate install so your real chats never mix with your checkout:
 
+```bash
+npm test          # offline suite with a fake Telegram server
+npm run build     # copy the working tree to build/its-echo-not-me
+cd build/its-echo-not-me && npm run setup && claude
+```
 
-PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the details.
 
 ## 📄 License
 
