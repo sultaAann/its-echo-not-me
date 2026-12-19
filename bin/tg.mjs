@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 import "../lib/quiet.mjs";
-import { readFileSync, writeFileSync, existsSync, copyFileSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, copyFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  ROOT, CHATS, CHAT_DEFAULTS, norm, chatDir, listChats, loadChat, loadOwner, saveChatConfig,
-  loadState, saveState, log, ensureDir, inQuietHours, today, usage, readMemory, appendMemory,
+  ROOT, CHATS, CHAT_DEFAULTS, ENUMS, norm, chatDir, listChats, loadChat, loadOwner, saveChatConfig,
+  loadState, saveState, updateState, log, ensureDir, inQuietHours, today, usage, readMemory, appendMemory,
 } from "../lib/config.mjs";
-import { Telegram } from "../lib/telegram.mjs";
+import { Telegram, fromSelf } from "../lib/telegram.mjs";
+import { isBotQuestion } from "../lib/detect.mjs";
 import { saveMessage, saveEvent, stats as dbStats, query as dbQuery } from "../lib/db.mjs";
 import { explore } from "../lib/explore.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = ([a, b]) => a + Math.random() * (b - a);
 const out = (x) => console.log(typeof x === "string" ? x : JSON.stringify(x));
-const BOT_QUESTION = /(?:^|[^\p{L}])(?:ты|вы|это)[^?]{0,25}(?<!\p{L})(?:(?:бот|ии|ai|робот|robot|агент|agent|chat ?gpt|gpt|claude|автоответчик)(?!\p{L})|нейросет\p{L}*)|(?:are|r) (?:you|u)[^?]{0,15}(?:bot|ai|robot|agent|gpt|human|real)(?!\p{L})|is (?:this|it) (?:a |an )?(?:bot|ai|robot|agent)(?!\p{L})/iu;
+const USAGE_MAX_AGE_S = 15 * 60;
 const MEDIA_KINDS = new Set(["photo", "video", "voice", "audio", "document", "file", "round", "video_note", "gif", "animation"]);
 
 function flags(argv) {
@@ -54,37 +55,65 @@ async function escalate(tg, chat, text, { pause = true, question = false } = {})
   addEscalationId(id);
   saveMessage({ chat: owner.escalation_chat, tg_id: id, direction: "out", by_bot: true, type: "escalation", sender: owner.self_username, text: full, meta: { about: chat, pause, question } });
   saveEvent(chat, pause ? "escalate+pause" : "escalate", text);
-  const s = loadState(chat);
-  if (pause) { s.paused = true; s.paused_reason = text.slice(0, 120); }
-  if (question) s.pending_question = text.slice(0, 300);
-  saveState(chat, s);
+  updateState(chat, (s) => {
+    if (pause) { s.paused = true; s.paused_reason = text.slice(0, 120); }
+    if (question) s.pending_question = text.slice(0, 300);
+  });
   log(chat, `escalated #${id}${pause ? " +pause" : ""}: ${text}`);
   return id;
 }
 
-function fmt(m, self) {
-  const who = m.username === self ? "me" : "them";
+const positiveId = (v, what = "message id") => {
+  const id = Number(v);
+  if (!Number.isInteger(id) || id <= 0) throw new Error(`${what} must be a positive number: ${v}`);
+  return id;
+};
+
+// One sender at a time per chat, so two parallel sends cannot both pass the limit check.
+// A lock older than the longest possible send is left over from a crash.
+function lockChat(c) {
+  const f = join(chatDir(c.name), "send.lock");
+  const staleMs = 1000 * (c.delay_seconds[1] + 3 * (c.burst_delay_seconds[1] + 6) + 60);
+  try { if (Date.now() - statSync(f).mtimeMs > staleMs) rmSync(f, { force: true }); } catch {}
+  const token = `${process.pid}-${Math.random()}`;
+  try { writeFileSync(f, token, { flag: "wx" }); }
+  catch { throw new Error(`@${c.name}: another send is in progress`); }
+  return () => { try { if (readFileSync(f, "utf8") === token) rmSync(f, { force: true }); } catch {} };
+}
+
+// Saved right after each message, before the next poll can see it as the owner's.
+function recordSent(n, id) {
+  updateState(n, (s) => { s.sent_ids.push(id); s.sent_count += 1; });
+}
+
+function fmt(m, mine) {
+  const who = mine(m) ? "me" : "them";
   return `#${m.id} ${m.date.slice(5, 16).replace("T", " ")} ${who}: ${m.text.replace(/\n/g, " / ")}`;
 }
 
 const commands = {
   list() {
     const rows = listChats().map((n) => {
-      const c = loadChat(n), s = loadState(n);
+      let c;
+      try { c = loadChat(n); } catch (e) { return { chat: "@" + n, error: e.message }; }
+      const s = loadState(n);
       const samples = existsSync(join(chatDir(n), "samples")) ? readdirSync(join(chatDir(n), "samples")).length : 0;
       return { chat: "@" + n, enabled: c.enabled, mode: c.mode, paused: s.paused, sent: `${s.sent_count}/${c.max_messages}`, samples, style_from: c.style_from.join(",") };
     });
     console.table(rows);
   },
 
+  // New chats start read-only: replies begin only after style.md exists and mode=reply is set.
   add({ pos, opt }) {
     const n = norm(pos[0]);
+    const mode = opt.mode ?? "read";
+    if (!ENUMS.mode.includes(mode)) throw new Error(`--mode must be one of: ${ENUMS.mode.join(", ")}`);
     const dir = chatDir(n);
     if (existsSync(join(dir, "chat.yaml"))) throw new Error(`@${n} already exists`);
     ensureDir(join(dir, "samples"));
     for (const f of ["chat.yaml", "style.md", "facts.md"]) copyFileSync(join(CHATS, "_example", f), join(dir, f));
-    if (opt.mode) saveChatConfig(n, { mode: opt.mode });
-    out(`added @${n} (${opt.mode ?? "reply"}): edit chats/${n}/chat.yaml, then export samples`);
+    saveChatConfig(n, { mode });
+    out(`added @${n} (${mode}): export samples and build style.md${mode === "read" ? `, then: node bin/tg.mjs set @${n} mode=reply` : ""}`);
   },
 
   set({ pos }) {
@@ -96,13 +125,12 @@ const commands = {
       const def = CHAT_DEFAULTS[k];
       let v;
       if (Array.isArray(def)) v = raw === "" ? [] : raw.split(",").map((x) => (k === "style_from" ? norm(x) : Number(x)));
-      else if (typeof def === "boolean") v = raw === "true";
+      else if (typeof def === "boolean") { if (!["true", "false"].includes(raw)) throw new Error(`${k} must be true or false`); v = raw === "true"; }
       else if (typeof def === "number") { v = Number(raw); if (Number.isNaN(v)) throw new Error(`${k} must be a number`); }
       else v = raw;
       patch[k] = v;
     }
     saveChatConfig(n, patch);
-    loadChat(n);
     out({ chat: "@" + n, set: patch });
   },
 
@@ -128,7 +156,7 @@ const commands = {
     try {
       const self = tg.acl.owner.self_username;
       const msgs = await tg.readAll(src, limit);
-      const lines = msgs.map((m) => `${m.username === self ? "me" : "them"}: ${m.text.replace(/\n/g, " / ")}`);
+      const lines = msgs.map((m) => `${fromSelf(m, self, src) ? "me" : "them"}: ${m.text.replace(/\n/g, " / ")}`);
       ensureDir(join(chatDir(n), "samples"));
       const f = join(chatDir(n), "samples", `${src}.txt`);
       writeFileSync(f, lines.join("\n") + "\n");
@@ -150,7 +178,7 @@ const commands = {
         "## memory: this chat (facts.md)", mem.chat || "(empty)",
         "## memory: shared (config/memory.md)", mem.shared || "(empty)",
         "## style", read("style.md") || "(no style yet: run /chat-style)",
-        `## messages (new after #${s.last_seen})`, ...msgs.map((m) => (m.id > s.last_seen ? "> " : "  ") + fmt(m, owner.self_username)),
+        `## messages (new after #${s.last_seen})`, ...msgs.map((m) => (m.id > s.last_seen ? "> " : "  ") + fmt(m, (x) => fromSelf(x, owner.self_username, n, s.self_name))),
       ];
       out(parts.filter(Boolean).join("\n"));
     } finally { await tg.close(); }
@@ -160,55 +188,68 @@ const commands = {
     const n = norm(pos[0]);
     const texts = pos.slice(1).map((t) => t.trim()).filter(Boolean);
     if (!texts.length || texts.length > 3) throw new Error("send 1-3 messages");
-    const c = loadChat(n), owner = loadOwner();
-    let s = loadState(n);
-    if (!c.enabled || c.mode !== "reply") throw new Error(`@${n} is not in reply mode`);
-    if (s.paused) throw new Error(`@${n} is paused: ${s.paused_reason}`);
-    if (inQuietHours(owner)) throw new Error("quiet hours: not sending");
-    if (s.sent_count + texts.length > c.max_messages) throw new Error(`limit: ${s.sent_count}+${texts.length} > ${c.max_messages}`);
+    const c = loadChat(n), owner = loadOwner(), self = owner.self_username;
+    const check = () => {
+      const s = loadState(n);
+      if (!c.enabled || c.mode !== "reply") throw new Error(`@${n} is not in reply mode`);
+      if (s.paused) throw new Error(`@${n} is paused: ${s.paused_reason}`);
+      if (inQuietHours(owner)) throw new Error("quiet hours: not sending");
+      if (s.sent_count + texts.length > c.max_messages) throw new Error(`limit: ${s.sent_count}+${texts.length} > ${c.max_messages}`);
+      if (opt.initiative && (s.initiatives?.[today(owner.timezone)] ?? 0) >= c.initiative_per_day) throw new Error(`initiative limit ${c.initiative_per_day}/day reached`);
+      return s;
+    };
+    let s = check();
     const tg = new Telegram();
+    const unlock = lockChat(c);
     try {
       const msgs = await tg.read(n, 10);
+      const mine = (m) => s.sent_ids.includes(m.id) || fromSelf(m, self, n, s.self_name);
       const last = msgs.at(-1);
-      const self = owner.self_username;
-      if (last && last.username === self && !opt.initiative) {
-        const ageMin = (Date.now() - Date.parse(last.date)) / 60000;
-        if (ageMin > c.silence_minutes) throw new Error(`last message is ours and ${Math.round(ageMin)} min old: waiting for the peer`);
+      const ageMin = last ? (Date.now() - Date.parse(last.date)) / 60000 : Infinity;
+      if (opt.initiative) {
+        if (c.initiative_hours === 0) throw new Error(`@${n}: initiative is off (initiative_hours=0)`);
+        if (last && mine(last)) throw new Error("last message is ours: no initiative until the peer answers");
+        if (ageMin < 60 * c.initiative_hours) throw new Error(`peer wrote ${Math.round(ageMin)} min ago: initiative needs ${c.initiative_hours}h of silence`);
+      } else if (last && mine(last) && ageMin > c.silence_minutes) {
+        throw new Error(`last message is ours and ${Math.round(ageMin)} min old: waiting for the peer`);
       }
       const delay = 1000 * (opt.now ? rand(c.burst_delay_seconds) : rand(c.delay_seconds));
       await sleep(delay);
-      const trigger = msgs.filter((m) => m.id > s.last_seen && m.username !== self).map((m) => m.id);
+      s = check();
+      const trigger = msgs.filter((m) => m.id > s.last_seen && !mine(m)).map((m) => m.id);
       const ids = [];
       for (const [i, t] of texts.entries()) {
         if (i) await sleep(1000 * rand(c.burst_delay_seconds));
         await tg.typing(n);
         await sleep(Math.min(6000, 800 + t.length * 60));
         const id = await tg.send(n, t);
+        recordSent(n, id);
         ids.push(id);
         saveMessage({ chat: n, tg_id: id, direction: "out", by_bot: true, type: opt.initiative ? "initiative" : "reply", sender: self, text: t,
           tg_date: new Date().toISOString(), reply_to: trigger, delay_ms: Math.round(delay), autonomy: c.autonomy });
       }
       await tg.markRead(n);
-      s = loadState(n);
-      s.sent_ids.push(...ids);
-      s.sent_count += ids.length;
-      s.last_seen = Math.max(s.last_seen, ...msgs.map((m) => m.id), ...ids);
-      if (opt.initiative) { const d = today(owner.timezone); s.initiatives = { [d]: (s.initiatives?.[d] ?? 0) + 1 }; }
-      saveState(n, s);
+      s = updateState(n, (x) => {
+        x.last_seen = Math.max(x.last_seen, ...msgs.map((m) => m.id));
+        if (opt.initiative) { const d = today(owner.timezone); x.initiatives = { [d]: (x.initiatives?.[d] ?? 0) + 1 }; }
+      });
       log(n, `sent ${ids.join(",")}`);
       let escalated = null;
       if (s.sent_count >= c.max_messages) escalated = await escalate(tg, n, `лимит ${c.max_messages} сообщений — напиши «продолжай» в Claude Code или ответь сам`);
       out({ chat: "@" + n, sent: ids, count: `${s.sent_count}/${c.max_messages}`, escalated });
-    } finally { await tg.close(); }
+    } finally { unlock(); await tg.close(); }
   },
 
   async escalate({ pos, opt }) {
     const n = norm(pos[0]);
+    loadChat(n);
+    const text = pos.slice(1).join(" ").trim();
+    if (!text) throw new Error('escalate @u [--seen ID] [--no-pause] [--no-learn] -- "text"');
+    const seen = opt.seen ? positiveId(opt.seen, "--seen") : 0;
     const tg = new Telegram();
     try {
-      const id = await escalate(tg, n, pos.slice(1).join(" "), { pause: !opt["no-pause"], question: !opt["no-learn"] });
-      const s = loadState(n);
-      if (opt.seen) { s.last_seen = Math.max(s.last_seen, Number(opt.seen)); saveState(n, s); }
+      const id = await escalate(tg, n, text, { pause: !opt["no-pause"], question: !opt["no-learn"] });
+      const s = seen ? updateState(n, (x) => { x.last_seen = Math.max(x.last_seen, seen); }) : loadState(n);
       out({ chat: "@" + n, escalation: id, paused: s.paused });
     } finally { await tg.close(); }
   },
@@ -222,18 +263,20 @@ const commands = {
   // Memory proposals: list | approve N [--chat] | reject N | add [--chat @u] -- text
   async memory({ pos, opt }) {
     const [sub, arg] = pos;
+    const usageText = "memory list|approve N [--chat]|reject N|add [--chat @u] -- text";
+    if (sub && !["list", "add", "approve", "reject"].includes(sub)) throw new Error(usageText);
     const list = pending.get();
     if (sub === "list" || !sub) return out(list.length ? list : "no pending proposals");
     if (sub === "add") {
       const chat = typeof opt.chat === "string" ? norm(opt.chat) : null;
+      if (!pos.slice(1).join(" ").trim()) throw new Error(usageText);
       return out({ added: appendMemory(pos.slice(1).join(" "), chat).replace(ROOT + "/", "") });
     }
     const p = list.find((x) => x.n === Number(arg));
     if (!p) throw new Error(`no proposal #${arg}`);
     pending.set(list.filter((x) => x !== p));
     if (sub === "reject") return out(`rejected #${p.n}`);
-    if (sub === "approve") return out({ added: applyProposal(p, opt.chat ? "chat" : "shared") });
-    throw new Error("memory list|approve N [--chat]|reject N|add [--chat @u] -- text");
+    return out({ added: applyProposal(p, opt.chat ? "chat" : "shared") });
   },
 
   db({ pos }) {
@@ -253,47 +296,64 @@ const commands = {
   async disclose({ pos, opt }) {
     const n = norm(pos[0]);
     const tg = new Telegram();
-    try { out(await disclose(tg, loadChat(n), loadOwner(), Number(opt.seen ?? 0), pos.slice(1).join(" "))); }
+    const seen = opt.seen ? positiveId(opt.seen, "--seen") : 0;
+    try { out(await disclose(tg, loadChat(n), loadOwner(), seen, pos.slice(1).join(" "))); }
     finally { await tg.close(); }
   },
 
   async seen({ pos }) {
-    const n = norm(pos[0]); const s = loadState(n);
-    s.last_seen = Math.max(s.last_seen, Number(pos[1])); saveState(n, s);
+    const n = norm(pos[0]); loadChat(n);
+    const id = positiveId(pos[1]);
+    const s = updateState(n, (x) => { x.last_seen = Math.max(x.last_seen, id); });
     out(`@${n} last_seen=${s.last_seen}`);
   },
 
   // Deterministic watcher for the Monitor tool: prints a line only when Claude has to write text.
   async watch({ opt }) {
     const owner = loadOwner();
+    ensureDir(join(ROOT, "state"));
     const tg = new Telegram();
-    const emitted = {};
-    let lastError = "", usageWarned = false;
+    const emitted = {}, reported = {};
+    let usageWarned = false, staleWarned = false;
+    // Prints each distinct problem once per source, so a broken chat does not flood the monitor.
+    const report = (key, msg) => { if (reported[key] !== msg) out(msg); reported[key] = msg; };
     while (true) {
-      try {
-        const u = usage();
-        if (u && Math.max(u.five_hour ?? 0, u.seven_day ?? 0) >= owner.usage_stop_percent) {
-          if (!usageWarned) {
-            const id = await tg.send(owner.escalation_chat, `${owner.escalation_prefix} лимит Claude ${owner.usage_stop_percent}%: 5ч ${u.five_hour}%, неделя ${u.seven_day}% — останавливаюсь`);
-            addEscalationId(id);
-          }
+      let u = null;
+      try { u = usage(); reported.usage = ""; } catch (e) { report("usage", `WARN state/usage.json is unreadable, the usage stop is off: ${e.message}`); }
+      if (u && u.age_s > USAGE_MAX_AGE_S) {
+        if (!staleWarned) out(`WARN usage data is ${Math.round(u.age_s / 60)} min old: the usage stop is off until the status line refreshes`);
+        staleWarned = true;
+      } else if (u) {
+        staleWarned = false;
+        if (Math.max(u.five_hour ?? 0, u.seven_day ?? 0) >= owner.usage_stop_percent) {
+          try {
+            if (!usageWarned) addEscalationId(await tg.send(owner.escalation_chat, `${owner.escalation_prefix} лимит Claude ${owner.usage_stop_percent}%: 5ч ${u.five_hour}%, неделя ${u.seven_day}% — останавливаюсь`));
+          } catch {}
+          usageWarned = true;
           out(`STOP usage 5h=${u.five_hour}% 7d=${u.seven_day}%`);
           await tg.close();
           process.exit(0);
         }
+      }
+      try {
         tg.acl = (await import("../lib/config.mjs")).access();
+        tg.acl.errors.forEach((e) => report(e, `ERROR ${e.slice(0, 200)}`));
         await watchMemoryReplies(tg, owner);
-        for (const n of listChats()) {
-          const c = loadChat(n);
-          if (!c.enabled || c.mode !== "reply") continue;
-          await watchChat(tg, c, owner, emitted);
-        }
-        lastError = "";
+        reported.global = "";
       } catch (e) {
-        const msg = String(e?.message ?? e).slice(0, 200);
-        if (msg !== lastError) out(`ERROR ${msg}`);
-        lastError = msg;
+        report("global", `ERROR ${String(e?.message ?? e).slice(0, 200)}`);
         await tg.close();
+      }
+      for (const n of tg.acl?.reply ?? []) {
+        if (n === owner.escalation_chat) continue;
+        try {
+          const c = loadChat(n);
+          if (c.enabled && c.mode === "reply") await watchChat(tg, c, owner, emitted);
+          reported[n] = "";
+        } catch (e) {
+          report(n, `ERROR @${n}: ${String(e?.message ?? e).slice(0, 200)}`);
+          await tg.close();
+        }
       }
       if (opt.once) { await tg.close(); return; }
       await sleep(1000 * owner.poll_seconds);
@@ -303,35 +363,48 @@ const commands = {
 
 async function watchChat(tg, c, owner, emitted) {
   const n = c.name, self = owner.self_username;
-  const msgs = await tg.read(n, 20);
+  let msgs = await tg.read(n, 20);
   if (!msgs.length) return;
   let s = loadState(n);
+  if (!s.last_seen) { updateState(n, (x) => { x.last_seen = msgs.at(-1).id; }); log(n, `start at #${msgs.at(-1).id}`); return; }
+  if (msgs.length === 20 && msgs[0].id > s.last_seen) msgs = await tg.readAll(n, 200);
+  s = loadState(n);
   const maxId = msgs.at(-1).id;
-  if (!s.last_seen) { s.last_seen = maxId; saveState(n, s); log(n, `start at #${maxId}`); return; }
+  const selfName = msgs.findLast((m) => s.sent_ids.includes(m.id))?.name ?? s.self_name;
+  const mine = (m) => s.sent_ids.includes(m.id) || fromSelf(m, self, n, selfName);
+  for (const m of msgs) {
+    if (m.id > s.last_seen && m.username === self && !mine(m) && emitted[`name-${n}`] !== m.id) {
+      emitted[`name-${n}`] = m.id;
+      out(`WARN @${n} #${m.id}: signed @${self} but named "${m.name}", not "${selfName}": treated as the peer (someone imitating you, or you renamed: the next bot message relearns the name)`);
+    }
+  }
   const ours = new Set([...s.sent_ids, ...escalationIds(), ...handled.get()]);
   const fresh = msgs.filter((m) => m.id > s.last_seen && !ours.has(m.id));
-  const manual = fresh.filter((m) => m.username === self);
+  const manual = fresh.filter(mine);
+  const patch = {};
+  if (selfName && selfName !== s.self_name) patch.self_name = selfName;
   if (manual.length) {
     if (s.pending_question) {
       await proposeMemory(tg, owner, n, s.pending_question, manual.map((m) => m.text).join(" / "));
-      s.pending_question = "";
+      patch.pending_question = "";
     }
-    s.sent_count = 0; s.paused = false; s.paused_reason = "";
+    Object.assign(patch, { sent_count: 0, paused: false, paused_reason: "" });
     log(n, `owner wrote #${manual.map((m) => m.id).join(",")}: counter reset, unpaused`);
   }
+  if (Object.keys(patch).length) s = updateState(n, (x) => Object.assign(x, patch));
   for (const m of fresh) {
-    saveMessage({ chat: n, tg_id: m.id, direction: m.username === self ? "out" : "in", by_bot: false,
-      type: m.username === self ? "owner" : "incoming", sender: m.username || m.name, text: m.text, kind: m.kind, tg_date: m.date });
+    saveMessage({ chat: n, tg_id: m.id, direction: mine(m) ? "out" : "in", by_bot: false,
+      type: mine(m) ? "owner" : "incoming", sender: m.username || m.name, text: m.text, kind: m.kind, tg_date: m.date });
   }
-  const peer = fresh.filter((m) => m.username !== self && m.id > Math.max(0, ...manual.map((x) => x.id)));
-  const done = () => { s.last_seen = maxId; saveState(n, s); };
+  const peer = fresh.filter((m) => !mine(m) && m.id > Math.max(0, ...manual.map((x) => x.id)));
+  const done = () => updateState(n, (x) => { x.last_seen = Math.max(x.last_seen, maxId); });
 
   if (!peer.length) {
     done();
     const last = msgs.at(-1);
     const ageH = (Date.now() - Date.parse(last.date)) / 3.6e6;
     const d = today(owner.timezone);
-    if (c.initiative_hours > 0 && last.username !== self && ageH >= c.initiative_hours && !s.paused &&
+    if (c.initiative_hours > 0 && !mine(last) && ageH >= c.initiative_hours && !s.paused &&
         (s.initiatives?.[d] ?? 0) < c.initiative_per_day && !inQuietHours(owner) && emitted[n] !== `init-${d}`) {
       emitted[n] = `init-${d}`;
       out(`INITIATE @${n} (silence ${Math.round(ageH)}h)`);
@@ -340,35 +413,34 @@ async function watchChat(tg, c, owner, emitted) {
   }
   if (s.paused) { done(); log(n, `paused, skipped #${peer.map((m) => m.id).join(",")}`); return; }
 
-  const botQ = peer.filter((m) => m.kind === "text" && BOT_QUESTION.test(m.text)).at(-1);
-  if (botQ) {
-    await disclose(tg, c, owner, maxId, botQ.text);
-    return;
-  }
   const media = peer.filter((m) => MEDIA_KINDS.has(m.kind));
   if (media.length && c.media === "escalate") {
     await escalate(tg, n, `прислали ${media.map((m) => m.kind).join(", ")} (#${media.at(-1).id}) — посмотри сам`);
-    s = loadState(n); done(); return;
+    done(); return;
   }
-  const rest = peer.filter((m) => !MEDIA_KINDS.has(m.kind));
-  if (!rest.length) { done(); return; }
-  if (s.sent_count >= c.max_messages) {
-    await escalate(tg, n, `лимит ${c.max_messages} сообщений, пришло новое: «${rest.at(-1).text.slice(0, 80)}»`);
-    s = loadState(n); done(); return;
-  }
+  // Everything below writes to the peer, so it waits for the morning; the owner was already called above.
   if (inQuietHours(owner)) return;
 
-  if (rest.every((m) => m.kind === "sticker")) {
-    await escalate(tg, n, `прислали стикер (#${rest.at(-1).id})`, { pause: false });
-    s = loadState(n);
+  const botQ = peer.filter((m) => m.kind === "text" && isBotQuestion(m.text)).at(-1);
+  if (botQ) { await disclose(tg, c, owner, maxId, botQ.text); return; }
+
+  const rest = peer.filter((m) => !MEDIA_KINDS.has(m.kind));
+  if (!rest.length) { done(); return; }
+  const last = rest.at(-1);
+  if (s.sent_count >= c.max_messages) {
+    await escalate(tg, n, `лимит ${c.max_messages} сообщений, пришло новое: «${last.text.slice(0, 80)}»`);
+    done(); return;
+  }
+  if (rest.every((m) => m.kind === "sticker") && s.sticker_seen !== last.id) {
+    await escalate(tg, n, `прислали стикер (#${last.id})`, { pause: false });
+    updateState(n, (x) => { x.sticker_seen = last.id; });
     const answer = c.stickers === "always" || (c.stickers === "sometimes" && Math.random() < 0.5);
     if (!answer) { done(); return; }
   }
-  const key = `new-${rest.at(-1).id}`;
+  const key = `new-${last.id}`;
   if (emitted[n] === key) return;
   emitted[n] = key;
-  saveState(n, s);
-  out(`NEW @${n} #${rest.at(-1).id} (${rest.length} msg)`);
+  out(`NEW @${n} #${last.id} (${rest.length} msg)`);
 }
 
 async function disclose(tg, c, owner, seenId, question = "") {
@@ -377,10 +449,10 @@ async function disclose(tg, c, owner, seenId, question = "") {
   await tg.typing(n);
   await sleep(1500);
   const id = await tg.send(n, owner.disclosure);
-  let s = loadState(n);
-  s.sent_ids.push(id);
-  if (seenId) s.last_seen = Math.max(s.last_seen, seenId, id);
-  saveState(n, s);
+  updateState(n, (s) => {
+    s.sent_ids.push(id);
+    if (seenId) s.last_seen = Math.max(s.last_seen, seenId, id);
+  });
   saveMessage({ chat: n, tg_id: id, direction: "out", by_bot: true, type: "disclosure", sender: owner.self_username, text: owner.disclosure, tg_date: new Date().toISOString(), autonomy: c.autonomy });
   const esc = await escalate(tg, n, `спросили, бот ли это${question ? `: «${question.slice(0, 100)}»` : ""} — я ответил «its-echo-not-me» со ссылкой, дальше ты`);
   log(n, `disclosed #${id}`);
@@ -412,13 +484,18 @@ async function watchMemoryReplies(tg, owner) {
   const msgs = (await tg.read(owner.escalation_chat, 10)).filter(
     (m) => m.id > since && !done.has(m.id) && m.username !== owner.self_username);
   for (const m of msgs) {
-    const r = m.text.trim().toLowerCase().match(/^(да|yes|ок|ok|нет|no)(?:\s+(чат|chat))?(?:\s+#?(\d+))?$/);
+    const r = m.text.trim().toLowerCase().replace(/[.!]+$/, "").match(/^(да|yes|нет|no)(?:\s+(чат|chat))?(?:\s+#?(\d+))?$/);
     if (!r) continue;
-    const cur = pending.get();
-    const p = r[3] ? cur.find((x) => x.n === Number(r[3])) : cur.filter((x) => x.esc_id < m.id).at(-1);
-    if (!p) continue;
+    const cur = pending.get().filter((x) => x.esc_id < m.id);
     markHandled(m.id);
-    pending.set(cur.filter((x) => x !== p));
+    if (!r[3] && cur.length > 1) {
+      const ask = `несколько вопросов ждут ответа (${cur.map((x) => "#" + x.n).join(", ")}): ответь с номером, например «да #${cur.at(-1).n}»`;
+      addEscalationId(await tg.send(owner.escalation_chat, `${owner.escalation_prefix} ${ask}`));
+      continue;
+    }
+    const p = r[3] ? cur.find((x) => x.n === Number(r[3])) : cur[0];
+    if (!p) continue;
+    pending.set(pending.get().filter((x) => x.n !== p.n));
     const ok = !/^(нет|no)$/.test(r[1]);
     const reply = ok ? `запомнил #${p.n} в ${applyProposal(p, r[2] ? "chat" : "shared")}` : `не запоминаю #${p.n}`;
     const rid = await tg.send(owner.escalation_chat, `${owner.escalation_prefix} ${reply}`);
