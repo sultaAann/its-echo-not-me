@@ -12,7 +12,8 @@
     "start": "claude",
     "watch": "node bin/tg.mjs watch",
     "list": "node bin/tg.mjs list",
-    "status": "node bin/tg.mjs status"
+    "status": "node bin/tg.mjs status",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@overpod/mcp-telegram": "^1.49.0",

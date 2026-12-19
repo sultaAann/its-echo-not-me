@@ -10,5 +10,6 @@ explore/
 .claude/telegram-allowed-chats
 .claude/telegram-read-only-chats
 *.log
+test/fake-telegram.json
 .claude/scheduled_tasks.lock
 .env*
