@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-time setup: owner config, Telegram login (QR), MCP server registration for this project.
 import { createInterface } from "node:readline/promises";
-import { existsSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
@@ -47,7 +47,22 @@ async function askHidden(q) {
   rl = createInterface({ input: process.stdin, output: process.stdout });
   return value.trim();
 }
-const username = (s) => "@" + s.trim().replace(/^@/, "");
+async function askValid(q, def, check) {
+  for (;;) {
+    const v = await ask(q, def);
+    const err = check(v);
+    if (!err) return v;
+    console.log("  ✗ " + err);
+  }
+}
+const bare = (s) => s.trim().replace(/^@/, "").toLowerCase();
+const isUsername = (s) => (/^[a-z0-9_]{4,32}$/.test(bare(s)) ? "" : "a Telegram @username: 4-32 letters, digits or _");
+const isTimezone = (s) => { try { new Intl.DateTimeFormat("en", { timeZone: s }); return ""; } catch { return "unknown timezone, e.g. Europe/Berlin"; } };
+const isHours = (s) => {
+  const m = s.match(/^(\d{1,2})-(\d{1,2})$/);
+  return m && Number(m[1]) <= 23 && Number(m[2]) <= 23 ? "" : "two hours 0-23 as from-to, e.g. 0-9 (0-0 turns quiet hours off)";
+};
+const isPercent = (s) => (/^\d+$/.test(s) && Number(s) >= 1 && Number(s) <= 100 ? "" : "a number 1-100");
 const fail = (m) => { console.error("\n✗ " + m); process.exit(1); };
 
 console.log("its-echo-not-me setup\n");
@@ -76,22 +91,23 @@ if (!existsSync(session) || (await yes("A session already exists. Log in again?"
 
 console.log("\n3/3 Owner settings (config/owner.yaml)");
 if (!existsSync(OWNER) || (await yes("config/owner.yaml exists. Overwrite?", false))) {
-  const self = username(await ask("Your Telegram @username (the account the bot writes from)"));
-  const esc = username(await ask("Where to call you (@username of your second account)"));
-  const tz = await ask("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const quiet = await ask("Quiet hours, no messages from-to", "0-9");
-  const [qf, qt] = quiet.split("-").map(Number);
-  const stop = await ask("Stop at Claude usage %", "70");
+  const self = bare(await askValid("Your Telegram @username (the account the bot writes from)", "", isUsername));
+  const esc = bare(await askValid("Where to call you (@username of your second account)", "",
+    (s) => isUsername(s) || (bare(s) === self ? "must be a different account than the bot's" : "")));
+  const tz = await askValid("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone, isTimezone);
+  const [qf, qt] = (await askValid("Quiet hours, no messages from-to", "0-9", isHours)).split("-").map(Number);
+  const stop = await askValid("Stop at Claude usage %", "70", isPercent);
   const tpl = readFileSync(join(ROOT, "config", "owner.example.yaml"), "utf8")
     .replace(/^self_username:.*$/m, `self_username: "${self}"`)
     .replace(/^escalation_chat:.*$/m, `escalation_chat: "${esc}"`)
     .replace(/^timezone:.*$/m, `timezone: "${tz}"`)
-    .replace(/^quiet_hours:.*$/m, `quiet_hours: [${qf || 0}, ${qt || 0}]`)
-    .replace(/^usage_stop_percent:.*$/m, `usage_stop_percent: ${Number(stop) || 70}`)
+    .replace(/^quiet_hours:.*$/m, `quiet_hours: [${qf}, ${qt}]`)
+    .replace(/^usage_stop_percent:.*$/m, `usage_stop_percent: ${Number(stop)}`)
     .replace(/^# Copy to.*\n/m, "");
   writeFileSync(OWNER, tpl);
 }
 
+mkdirSync(join(ROOT, "state"), { recursive: true });
 const MEMORY = join(ROOT, "config", "memory.md");
 if (!existsSync(MEMORY)) writeFileSync(MEMORY, readFileSync(join(ROOT, "config", "memory.example.md"), "utf8"));
 

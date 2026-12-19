@@ -2,7 +2,7 @@
 enabled: true
 # reply: the bot answers; read: only read (e.g. a style reference)
 mode: reply
-# How many bot messages in a row before it stops and calls you
+# Bot messages since you last wrote here yourself (or resume); then it stops and calls you
 max_messages: 6
 # Random delay before answering, seconds [min, max]; quick replies use burst_delay
 delay_seconds: [1, 30]

@@ -18,8 +18,9 @@ npm install
 
 You can work on most of the code without a Telegram account:
 
+- `npm test` runs the whole suite offline: `test/detect.test.mjs` (the "are you a bot?" phrases) and `test/engine.test.mjs`, which copies the engine to a temp dir and drives the real CLI (`watch --once`, `send`, `escalate`, memory replies) against `test/fake-telegram.mjs`, a stand-in MCP server set via `server:` in owner.yaml.
 - `lib/telegram.mjs` → `parseMessages()` is pure; test it with sample text.
-- `lib/explore.mjs` and the engine accept a fake `Telegram` object whose `call(name, args)` returns canned tool output.
+- `lib/explore.mjs` accepts a fake `Telegram` object whose `call(name, args)` returns canned tool output.
 - Set `TG_AGENT_DB=/tmp/test.db` to keep the SQLite log away from your real one.
 
 For end-to-end testing use a **second Telegram account** as both the "friend" and the escalation chat.
@@ -31,6 +32,7 @@ For end-to-end testing use a **second Telegram account** as both the "friend" an
 | `bin/tg.mjs` | CLI + engine (`watch`, `send`, `escalate`, `disclose`, `memory`, `db`, `explore`) |
 | `lib/config.mjs` | owner/chat config, state, memory files, quiet hours |
 | `lib/telegram.mjs` | MCP client for mcp-telegram (IPC client mode), message parser |
+| `lib/detect.mjs` | "are you a bot?" detection |
 | `lib/db.mjs` | SQLite log |
 | `lib/explore.mjs` | account overview |
 | `lib/guard.mjs` | PreToolUse hook logic: Claude may only read configured chats |
@@ -42,7 +44,7 @@ For end-to-end testing use a **second Telegram account** as both the "friend" an
 
 - One topic per PR; keep diffs small.
 - Commit messages: short, lowercase, imperative (`add sticker cooldown`, `fix quiet hours across midnight`).
-- Run `node --check` on changed files and describe how you tested (fake client, second account, …).
+- Run `npm test`, add a case for the bug you fix, and describe how you tested (fake server, second account, …).
 - Changes to `lib/guard.mjs`, `.claude/settings.json` or disclosure logic need a clear explanation of the security impact.
 - Update `README.md` / `chats/_example/chat.yaml` when you add a setting.
 

@@ -98,7 +98,7 @@ config/
 |---|---|---|
 | `mode` | `reply` | `reply` or `read` (style reference only) |
 | `autonomy` | `careful` | `careful` / `auto` (see below) |
-| `max_messages` | `6` | bot messages in a row before it stops and calls you |
+| `max_messages` | `6` | bot messages since you last wrote in the chat yourself (or `resume`); then it stops and calls you |
 | `delay_seconds` | `[1, 30]` | random delay before replying |
 | `samples` | `100` | how many real messages to learn the style from |
 | `style_from` | `[]` | other chats to borrow style from (read-only) |

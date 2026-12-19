@@ -15,7 +15,7 @@ The deterministic part (polling, delays, typing, limits, quiet hours, media, esc
 - `chats/`, `config/owner.yaml`, `config/memory.md`, `state/`, `explore/` are private and gitignored. Never commit or quote them outside this session.
 
 ## Commands (run from the project root)
-`node bin/tg.mjs status | list | memory [list|approve N [--chat]|reject N|add [--chat @u] -- text] | add @u [--mode read] | set @u key=value… | pause @u | resume @u | export @u [--limit N] [--from @other] | context @u [--limit N] | send @u [--now] [--initiative] -- "msg" ["msg2"] ["msg3"] | escalate @u [--seen ID] [--no-pause] -- "text" | seen @u ID | watch [--once]`
+`node bin/tg.mjs status | list | memory [list|approve N [--chat]|reject N|add [--chat @u] -- text] | add @u [--mode reply|read, default read] | set @u key=value… | pause @u | resume @u | export @u [--limit N] [--from @other] | context @u [--limit N] | send @u [--now] [--initiative] -- "msg" ["msg2"] ["msg3"] | escalate @u [--seen ID] [--no-pause] -- "text" | seen @u ID | watch [--once]`
 
 Also: `db stats | db sql "SELECT …" | explore active|largest [--top 10] [--messages 100] [--days 7] [--scan 100]`.
 
@@ -30,6 +30,7 @@ Slash commands: /chat-add, /chat-style, /chat-set, /chat-list, /chat-start, /cha
 - `INITIATE @u` → context; if a natural opener exists, `send @u --initiative -- "…"`, else do nothing.
 - `ERROR …` → tell the user in one line. `SESSION_REVOKED` or `AUTH_KEY` errors: stop the monitor and tell the user to log in again.
 - `STOP usage` → the monitor has exited; tell the user and do not restart it.
+- `WARN …` → tell the user in one line; keep the monitor running.
 - Answer in the session with one short line when nothing needs the user.
 The engine already handles delays, typing, the message limit, quiet hours, media and stickers; never re-implement them in your turn.
 
