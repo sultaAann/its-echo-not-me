@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="760" height="692" viewBox="0 0 760 692" role="img" aria-label="npm run demo: echo replies, calls the owner, learns the answer and discloses itself">
+<style>
+text{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
+@keyframes k0{0%,2.60%{opacity:0}3.25%,96%{opacity:1}100%{opacity:0}}#l0{animation:k0 23.1s infinite;opacity:0}
+@keyframes k1{0%,4.99%{opacity:0}5.64%,96%{opacity:1}100%{opacity:0}}#l1{animation:k1 23.1s infinite;opacity:0}
+@keyframes k2{0%,7.38%{opacity:0}8.03%,96%{opacity:1}100%{opacity:0}}#l2{animation:k2 23.1s infinite;opacity:0}
+@keyframes k3{0%,9.76%{opacity:0}10.41%,96%{opacity:1}100%{opacity:0}}#l3{animation:k3 23.1s infinite;opacity:0}
+@keyframes k4{0%,12.15%{opacity:0}12.80%,96%{opacity:1}100%{opacity:0}}#l4{animation:k4 23.1s infinite;opacity:0}
+@keyframes k5{0%,14.53%{opacity:0}15.18%,96%{opacity:1}100%{opacity:0}}#l5{animation:k5 23.1s infinite;opacity:0}
+@keyframes k6{0%,16.92%{opacity:0}17.57%,96%{opacity:1}100%{opacity:0}}#l6{animation:k6 23.1s infinite;opacity:0}
+@keyframes k7{0%,22.13%{opacity:0}22.78%,96%{opacity:1}100%{opacity:0}}#l7{animation:k7 23.1s infinite;opacity:0}
+@keyframes k8{0%,24.51%{opacity:0}25.16%,96%{opacity:1}100%{opacity:0}}#l8{animation:k8 23.1s infinite;opacity:0}
+@keyframes k9{0%,26.90%{opacity:0}27.55%,96%{opacity:1}100%{opacity:0}}#l9{animation:k9 23.1s infinite;opacity:0}
+@keyframes k10{0%,29.28%{opacity:0}29.93%,96%{opacity:1}100%{opacity:0}}#l10{animation:k10 23.1s infinite;opacity:0}
+@keyframes k11{0%,31.67%{opacity:0}32.32%,96%{opacity:1}100%{opacity:0}}#l11{animation:k11 23.1s infinite;opacity:0}
+@keyframes k12{0%,34.06%{opacity:0}34.71%,96%{opacity:1}100%{opacity:0}}#l12{animation:k12 23.1s infinite;opacity:0}
+@keyframes k13{0%,36.44%{opacity:0}37.09%,96%{opacity:1}100%{opacity:0}}#l13{animation:k13 23.1s infinite;opacity:0}
+@keyframes k14{0%,38.83%{opacity:0}39.48%,96%{opacity:1}100%{opacity:0}}#l14{animation:k14 23.1s infinite;opacity:0}
+@keyframes k15{0%,41.21%{opacity:0}41.87%,96%{opacity:1}100%{opacity:0}}#l15{animation:k15 23.1s infinite;opacity:0}
+@keyframes k16{0%,43.60%{opacity:0}44.25%,96%{opacity:1}100%{opacity:0}}#l16{animation:k16 23.1s infinite;opacity:0}
+@keyframes k17{0%,45.99%{opacity:0}46.64%,96%{opacity:1}100%{opacity:0}}#l17{animation:k17 23.1s infinite;opacity:0}
+@keyframes k18{0%,48.37%{opacity:0}49.02%,96%{opacity:1}100%{opacity:0}}#l18{animation:k18 23.1s infinite;opacity:0}
+@keyframes k19{0%,50.76%{opacity:0}51.41%,96%{opacity:1}100%{opacity:0}}#l19{animation:k19 23.1s infinite;opacity:0}
+@keyframes k20{0%,53.15%{opacity:0}53.80%,96%{opacity:1}100%{opacity:0}}#l20{animation:k20 23.1s infinite;opacity:0}
+@keyframes k21{0%,55.53%{opacity:0}56.18%,96%{opacity:1}100%{opacity:0}}#l21{animation:k21 23.1s infinite;opacity:0}
+@keyframes k22{0%,60.74%{opacity:0}61.39%,96%{opacity:1}100%{opacity:0}}#l22{animation:k22 23.1s infinite;opacity:0}
+@keyframes k23{0%,63.12%{opacity:0}63.77%,96%{opacity:1}100%{opacity:0}}#l23{animation:k23 23.1s infinite;opacity:0}
+@keyframes k24{0%,65.51%{opacity:0}66.16%,96%{opacity:1}100%{opacity:0}}#l24{animation:k24 23.1s infinite;opacity:0}
+@keyframes k25{0%,67.90%{opacity:0}68.55%,96%{opacity:1}100%{opacity:0}}#l25{animation:k25 23.1s infinite;opacity:0}
+@keyframes k26{0%,70.28%{opacity:0}70.93%,96%{opacity:1}100%{opacity:0}}#l26{animation:k26 23.1s infinite;opacity:0}
+@keyframes k27{0%,72.67%{opacity:0}73.32%,96%{opacity:1}100%{opacity:0}}#l27{animation:k27 23.1s infinite;opacity:0}
+@keyframes k28{0%,75.05%{opacity:0}75.70%,96%{opacity:1}100%{opacity:0}}#l28{animation:k28 23.1s infinite;opacity:0}
+@keyframes k29{0%,77.44%{opacity:0}78.09%,96%{opacity:1}100%{opacity:0}}#l29{animation:k29 23.1s infinite;opacity:0}
+@keyframes k30{0%,82.65%{opacity:0}83.30%,96%{opacity:1}100%{opacity:0}}#l30{animation:k30 23.1s infinite;opacity:0}
+</style>
+<rect width="760" height="692" rx="14" fill="#0e1621"/>
+<circle cx="24" cy="20" r="5" fill="#ff5f57"/><circle cx="42" cy="20" r="5" fill="#febc2e"/><circle cx="60" cy="20" r="5" fill="#28c840"/>
+<text x="380" y="25" text-anchor="middle" fill="#6c8299">$ npm run demo</text>
+<text id="l0" x="24" y="64" fill="#e8a33d" font-weight="700">1. a normal message: Claude writes the text, the engine does the timing</text>
+<text id="l1" x="24" y="84" fill="#7fd0e6">  @alex_demo            привет! как ты?</text>
+<text id="l2" x="24" y="104" fill="#6c8299">  engine: NEW @alex_demo #101 (1 msg)</text>
+<text id="l3" x="24" y="124" fill="#8bd17c">  claude: reads style, memory and the chat → writes the reply (scripted here)</text>
+<text id="l4" x="24" y="144" fill="#8fb8ff">  echo → @alex_demo     привет, нормально</text>
+<text id="l5" x="24" y="164" fill="#8fb8ff">  echo → @alex_demo     а ты как? чем занимаешься?</text>
+<text id="l6" x="24" y="184" fill="#7d8a99">  (4.6 s after their message, "typing…" before each)</text>
+<text id="l7" x="24" y="204" fill="#e8a33d" font-weight="700">2. a question about you: echo does not invent, it calls you and learns your answer</text>
+<text id="l8" x="24" y="224" fill="#7fd0e6">  @alex_demo            а ты вчера что делал?</text>
+<text id="l9" x="24" y="244" fill="#6c8299">  engine: NEW @alex_demo #104 (1 msg)</text>
+<text id="l10" x="24" y="264" fill="#8bd17c">  claude: nothing about this in memory → escalate</text>
+<text id="l11" x="24" y="284" fill="#e59bd8">  echo → you            [бот] @alex_demo: а ты вчера что делал?</text>
+<text id="l12" x="24" y="304" fill="#e59bd8">  you → @alex_demo      ездил за город, отдыхал</text>
+<text id="l13" x="24" y="324" fill="#6c8299">  engine: handled it itself, Claude not called</text>
+<text id="l14" x="24" y="344" fill="#e59bd8">  echo → you            [бот] запомнить #1 для @alex_demo?</text>
+<text id="l15" x="24" y="364" fill="#e59bd8">                        В: а ты вчера что делал?</text>
+<text id="l16" x="24" y="384" fill="#e59bd8">                        О: ездил за город, отдыхал</text>
+<text id="l17" x="24" y="404" fill="#e59bd8">                        Ответь «да» (для всех чатов), «да чат» (только этот чат) или</text>
+<text id="l18" x="24" y="424" fill="#e59bd8">                        «нет»</text>
+<text id="l19" x="24" y="444" fill="#e59bd8">  you → echo            да</text>
+<text id="l20" x="24" y="464" fill="#6c8299">  engine: handled it itself, Claude not called</text>
+<text id="l21" x="24" y="484" fill="#7d8a99">  saved to config/memory.md: - В: а ты вчера что делал? → О: ездил за город, отдыхал</text>
+<text id="l22" x="24" y="504" fill="#e8a33d" font-weight="700">3. "are you a bot?": the engine answers honestly by itself, Claude is not even woken</text>
+<text id="l23" x="24" y="524" fill="#7fd0e6">  @alex_demo            слушай, ты бот?</text>
+<text id="l24" x="24" y="544" fill="#6c8299">  engine: handled it itself, Claude not called</text>
+<text id="l25" x="24" y="564" fill="#8fb8ff">  echo → @alex_demo     its-echo-not-me 🤖 автоответчик, хозяин аккаунта ответит сам —</text>
+<text id="l26" x="24" y="584" fill="#8fb8ff">                        https://github.com/sultaAann/its-echo-not-me</text>
+<text id="l27" x="24" y="604" fill="#e59bd8">  echo → you            [бот] @alex_demo: спросили, бот ли это: «слушай, ты бот?» — я</text>
+<text id="l28" x="24" y="624" fill="#e59bd8">                        ответил «its-echo-not-me» со ссылкой, дальше ты</text>
+<text id="l29" x="24" y="644" fill="#7d8a99">  @alex_demo is paused until you write there yourself</text>
+<text id="l30" x="24" y="664" fill="#e8a33d" font-weight="700">done: 6 polls, Claude woken 2×. Everything else cost 0 tokens.</text>
+</svg>
