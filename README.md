@@ -145,6 +145,9 @@ node bin/tg.mjs explore largest --top 10
 
 ## 🤝 Contributing
 
+Develop in the repo and test live in a separate install: `npm run build` copies your working tree to `build/its-echo-not-me`, where you run `npm run setup` and `claude`. Details, `test_mode` and `npm test` are in CONTRIBUTING.md.
+
+
 PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## 📄 License

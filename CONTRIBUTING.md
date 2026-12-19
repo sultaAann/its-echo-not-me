@@ -23,7 +23,20 @@ You can work on most of the code without a Telegram account:
 - `lib/explore.mjs` accepts a fake `Telegram` object whose `call(name, args)` returns canned tool output.
 - Set `TG_AGENT_DB=/tmp/test.db` to keep the SQLite log away from your real one.
 
-For end-to-end testing use a **second Telegram account** as both the "friend" and the escalation chat.
+### Live testing: work in the repo, run in `build/`
+
+Keep the checkout for code only. Real chats, `config/owner.yaml`, the SQLite log and the Telegram login live in a separate install under `build/` (gitignored):
+
+```bash
+npm run build                     # copy the working tree (uncommitted edits too) to build/its-echo-not-me
+cd build/its-echo-not-me
+npm run setup                     # first time only: Telegram login + config/owner.yaml
+claude                            # then /chat-add @friend, /chat-start
+```
+
+Run `npm run build` again after every change, then restart the monitor in the build session (`/chat-stop`, `/chat-start`): a running `watch` keeps the old code. Private data in the install (`config/owner.yaml`, `config/memory.md`, `chats/<u>/`, `state/`, `explore/`) is never overwritten. Dependencies are reinstalled only when `package-lock.json` changes. `npm run build -- /some/other/dir` builds elsewhere.
+
+With only two accounts, set `test_mode: true` in the install's `config/owner.yaml` and add your second account as a chat (`/chat-add @second`, then `set @second mode=reply`). It then gets both the bot's replies and its calls. Turn it off for real use.
 
 ## Project layout
 
@@ -39,6 +52,8 @@ For end-to-end testing use a **second Telegram account** as both the "friend" an
 | `.claude/commands/` | `/chat-*` slash commands |
 | `CLAUDE.md` | rules Claude follows when replying |
 | `scripts/setup.mjs` | interactive setup |
+| `scripts/build.mjs` | copies the working tree to a test install in `build/` |
+| `test/` | offline tests and a fake mcp-telegram server |
 
 ## Pull requests
 
