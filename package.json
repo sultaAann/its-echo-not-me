@@ -9,6 +9,7 @@
   },
   "scripts": {
     "setup": "npm install --no-audit --no-fund && node scripts/setup.mjs",
+    "build": "node scripts/build.mjs",
     "start": "claude",
     "watch": "node bin/tg.mjs watch",
     "list": "node bin/tg.mjs list",
