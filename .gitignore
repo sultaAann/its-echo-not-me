@@ -1,4 +1,5 @@
 node_modules/
+build/
 mcp-telegram/
 config/owner.yaml
 config/memory.md
