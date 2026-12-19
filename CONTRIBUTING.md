@@ -18,7 +18,8 @@ npm install
 
 You can work on most of the code without a Telegram account:
 
-- `npm test` runs the whole suite offline: `test/detect.test.mjs` (the "are you a bot?" phrases) and `test/engine.test.mjs`, which copies the engine to a temp dir and drives the real CLI (`watch --once`, `send`, `escalate`, memory replies) against `test/fake-telegram.mjs`, a stand-in MCP server set via `server:` in owner.yaml.
+- `npm test` runs the whole suite offline: `test/detect.test.mjs` (the "are you a bot?" phrases) and `test/engine.test.mjs`, which copies the engine to a temp dir and drives the real CLI (`watch --once`, `send`, `escalate`, memory replies) against `test/fake-telegram.mjs`, a stand-in MCP server set via `server:` in owner.yaml. `test/scripts.test.mjs` runs the demo and doctor.
+- `npm run demo` shows the whole flow offline; update `assets/demo.svg` with `npm run demo -- --fast --svg assets/demo.svg` when the output changes.
 - `lib/telegram.mjs` → `parseMessages()` is pure; test it with sample text.
 - `lib/explore.mjs` accepts a fake `Telegram` object whose `call(name, args)` returns canned tool output.
 - Set `TG_AGENT_DB=/tmp/test.db` to keep the SQLite log away from your real one.
@@ -53,6 +54,9 @@ With only two accounts, set `test_mode: true` in the install's `config/owner.yam
 | `CLAUDE.md` | rules Claude follows when replying |
 | `scripts/setup.mjs` | interactive setup |
 | `scripts/build.mjs` | copies the working tree to a test install in `build/` |
+| `scripts/demo.mjs` | offline walkthrough on the fake server (`--svg` redraws `assets/demo.svg`) |
+| `scripts/doctor.mjs` | environment and config check |
+| `examples/` | filled `style.md` examples |
 | `test/` | offline tests and a fake mcp-telegram server |
 
 ## Pull requests
@@ -61,7 +65,7 @@ With only two accounts, set `test_mode: true` in the install's `config/owner.yam
 - Commit messages: short, lowercase, imperative (`add sticker cooldown`, `fix quiet hours across midnight`).
 - Run `npm test`, add a case for the bug you fix, and describe how you tested (fake server, second account, …).
 - Changes to `lib/guard.mjs`, `.claude/settings.json` or disclosure logic need a clear explanation of the security impact.
-- Update `README.md` / `chats/_example/chat.yaml` when you add a setting.
+- Update `README.md` / `chats/_example/chat.yaml` when you add a setting, and `CHANGELOG.md` for anything user-visible.
 
 ## Reporting issues
 

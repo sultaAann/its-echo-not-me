@@ -11,7 +11,7 @@
 ![Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-182533.svg)
 ![Telegram](https://img.shields.io/badge/telegram-MTProto-229ED9.svg)
 
-[Quick start](#-quick-start) · [How it works](#-how-it-works) · [Per-chat config](#-per-chat-config) · [Safety](#-honesty--safety) · [Contributing](CONTRIBUTING.md)
+[Demo](#-try-it-in-30-seconds) · [Quick start](#-quick-start) · [How it works](#-how-it-works) · [Per-chat config](#-per-chat-config) · [Safety](#-honesty--safety) · [Account safety](#️-account-safety) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -42,6 +42,19 @@ Then it pings you and goes quiet until you take over.
 | 🗄️ **Full log** | Every message echo sends or reads goes to SQLite (`state/bot.db`) |
 | 🔭 **Explore** | Top 10 most active chats this week or the largest groups, with their last messages |
 
+## 🎬 Try it in 30 seconds
+
+No Telegram account, no Claude, nothing leaves your machine: the demo runs the real engine against a fake Telegram server.
+
+```bash
+git clone https://github.com/sultaAann/its-echo-not-me && cd its-echo-not-me
+npm install && npm run demo
+```
+
+<div align="center"><img src="assets/demo.svg" alt="npm run demo output" width="760"></div>
+
+In the demo Claude's replies are scripted; in real use Claude writes them in your style.
+
 ## 🚀 Quick start
 
 You need [Node.js 22.13+](https://nodejs.org), [Claude Code](https://claude.com/claude-code) and a Telegram account.
@@ -50,6 +63,7 @@ You need [Node.js 22.13+](https://nodejs.org), [Claude Code](https://claude.com/
 git clone https://github.com/sultaAann/its-echo-not-me && cd its-echo-not-me
 npm run setup   # API keys → QR login → your accounts → registers the MCP server for this folder
 npm start       # opens Claude Code here
+npm run doctor  # any time: checks Node, dependencies, config, Claude usage and the Telegram connection
 ```
 
 Then in Claude Code:
@@ -110,6 +124,8 @@ config/
   owner.yaml     # your account, escalation chat, timezone, quiet hours, disclosure text
   memory.md      # shared memory for all chats
 ```
+
+Filled examples of a generated style: [Russian](examples/style.ru.md), [English](examples/style.en.md).
 
 <details>
 <summary><b>chat.yaml keys</b></summary>
@@ -184,7 +200,32 @@ node bin/tg.mjs explore largest --top 10
 - 🌙 **Quiet hours**, a **message limit**, and a stop when your Claude plan usage hits 70%.
 - 🙈 **Private by default.** `chats/`, `config/owner.yaml`, `config/memory.md`, `state/` and `explore/` are gitignored.
 
-> ⚠️ Automating a personal account is a grey zone in Telegram's terms. Keep it to friendly chats, keep limits low, and don't spam.
+## ⚠️ Account safety
+
+Automating a personal account through the Telegram API (MTProto) is a grey zone in Telegram's terms. Nobody can promise your account will never be limited; echo is built to behave like a slow, quiet human, and you should keep it that way.
+
+What the engine enforces, with the defaults:
+
+| limit | default | key |
+|---|---|---|
+| only chats you added, new ones start read-only | | `chats/<u>/chat.yaml` |
+| random delay before a reply, counted from their message | 1–30 s | `delay_seconds` |
+| "typing…" before every message, 1–3 messages per reply | | |
+| bot messages before it stops and calls you | 6 | `max_messages` |
+| openers a day, only after hours of silence | 1, after 6 h | `initiative_per_day`, `initiative_hours` |
+| no double-texting after silence | 30 min | `silence_minutes` |
+| quiet hours: nothing is sent to your chats (calls to your second account still arrive) | 0–9 | `quiet_hours` |
+| chats are read (only read) every few seconds | 5 s | `poll_seconds` |
+
+No files, forwards, edits, deletions, reactions or mass messages: the engine has no command for them, and the hook lets Claude only read. Links (other than the repo link in the disclosure) and group chats are kept out by Claude's rules, not blocked by the engine, so add only private chats.
+
+Before you go live:
+
+- [ ] `npm run demo` to see what echo does, then `npm run doctor` after setup
+- [ ] test on your second account first (`test_mode: true`, see Quick start)
+- [ ] start with one or two friendly chats that know about echo
+- [ ] keep `max_messages` low and raise `poll_seconds` if you watch many chats
+- [ ] if Telegram ever shows a flood or spam warning, `/chat-stop` and wait
 
 ## 🤝 Contributing
 
@@ -192,6 +233,7 @@ PRs welcome! Code lives in the repo, live testing happens in a separate install 
 
 ```bash
 npm test          # offline suite with a fake Telegram server
+npm run demo      # the engine end to end, offline (--svg assets/demo.svg redraws the README demo)
 npm run build     # copy the working tree to build/its-echo-not-me
 cd build/its-echo-not-me && npm run setup && claude
 ```
