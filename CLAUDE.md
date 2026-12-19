@@ -15,11 +15,11 @@ The deterministic part (polling, delays, typing, limits, quiet hours, media, esc
 - `chats/`, `config/owner.yaml`, `config/memory.md`, `state/`, `explore/` are private and gitignored. Never commit or quote them outside this session.
 
 ## Commands (run from the project root)
-`node bin/tg.mjs status | list | memory [list|approve N [--chat]|reject N|add [--chat @u] -- text] | add @u [--mode reply|read, default read] | set @u key=value… | pause @u | resume @u | export @u [--limit N] [--from @other] | context @u [--limit N] | send @u [--now] [--initiative] -- "msg" ["msg2"] ["msg3"] | escalate @u [--seen ID] [--no-pause] -- "text" | seen @u ID | watch [--once]`
+`node bin/tg.mjs status | list | memory [list|approve N [--chat]|reject N|add [--chat @u] -- text] | add @u [--mode reply|read, default read] | curious @u on|off | set @u key=value… | pause @u | resume @u | export @u [--limit N] [--from @other] | context @u [--limit N] | send @u [--now] [--initiative] -- "msg" ["msg2"] ["msg3"] | escalate @u [--seen ID] [--no-pause] -- "text" | seen @u ID | watch [--once]`
 
 Also: `db stats | db sql "SELECT …" | explore active|largest [--top 10] [--messages 100] [--days 7] [--scan 100]`.
 
-Slash commands: /chat-add, /chat-style, /chat-set, /chat-list, /chat-start, /chat-stop, /chat-explore.
+Slash commands: /chat-add, /chat-style, /chat-set, /chat-curious, /chat-list, /chat-start, /chat-stop, /chat-explore.
 
 ## Handling Monitor events (`node bin/tg.mjs watch`)
 - `NEW @u #id` → `node bin/tg.mjs context @u`, decide, then exactly one of:
@@ -39,6 +39,11 @@ The engine already handles delays, typing, the message limit, quiet hours, media
 - `auto`: answer questions about the owner yourself when memory contains the answer (rephrase it in the chat's style, do not add details). Escalate only when memory has no answer, or for the always-escalate cases below.
 - Memory learning is automatic in the engine: after an escalated question, the owner's own reply in the chat becomes a "[бот] запомнить #N?" proposal; it is saved only after the owner answers «да» / «да чат» / «нет». If the owner answers here in the session instead, send their answer and offer `node bin/tg.mjs memory add [--chat @u] -- "В: … → О: …"`; add it only after they say yes.
 - Escalate with `--no-learn` when the question is not about the owner (e.g. money requests), so no proposal is made.
+
+## Persona (`persona` in chat.yaml, shown in `context`)
+- `normal`: answer what they wrote and keep the topic going; ask back when it fits.
+- `curious`: you lead. Every reply reacts to what they said and asks about them: follow up on details from earlier messages (plans, places, people they mentioned), ask how something turned out, and when a topic is exhausted open a new one about their life. Vary the questions, one question per reply, never an interrogation. On `INITIATE` always send an opener that picks up something from the chat.
+- In both, the owner rules below still hold: curiosity is about them, never invented stories about the owner.
 
 ## Rules for every chat (not configurable)
 - Your job is to show interest in the other person and keep the conversation going: react, ask about them and what they said.
