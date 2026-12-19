@@ -122,6 +122,8 @@ const add = spawnSync("claude", [
 if (add.status !== 0) fail("could not register the MCP server (claude mcp add)");
 
 rl.close();
+const doctor = spawnSync(process.execPath, [join(ROOT, "scripts", "doctor.mjs"), "--offline"], { cwd: ROOT, stdio: "inherit" });
+if (doctor.status !== 0) fail("fix the problems above, then run npm run doctor");
 console.log(`
 ✓ Done. Next:
   npm start                 opens Claude Code here
