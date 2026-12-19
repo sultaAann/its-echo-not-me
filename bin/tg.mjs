@@ -315,6 +315,7 @@ const commands = {
     const tg = new Telegram();
     const emitted = {}, reported = {};
     let usageWarned = false, staleWarned = false;
+    if (owner.test_mode) out(`WARN test_mode: @${owner.escalation_chat} is answered like a normal chat and also gets the calls; turn it off for real use`);
     // Prints each distinct problem once per source, so a broken chat does not flood the monitor.
     const report = (key, msg) => { if (reported[key] !== msg) out(msg); reported[key] = msg; };
     while (true) {
@@ -344,8 +345,9 @@ const commands = {
         report("global", `ERROR ${String(e?.message ?? e).slice(0, 200)}`);
         await tg.close();
       }
-      for (const n of tg.acl?.reply ?? []) {
-        if (n === owner.escalation_chat) continue;
+      for (const n of listChats()) {
+        if (!tg.acl?.reply.has(n)) continue;
+        if (n === owner.escalation_chat && !owner.test_mode) continue;
         try {
           const c = loadChat(n);
           if (c.enabled && c.mode === "reply") await watchChat(tg, c, owner, emitted);

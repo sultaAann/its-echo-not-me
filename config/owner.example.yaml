@@ -12,5 +12,8 @@ quiet_hours: [0, 9]
 # Stop everything when Claude plan usage (5h or 7d) reaches this percent
 usage_stop_percent: 70
 poll_seconds: 20
+# Testing with only two accounts: the escalation chat may also be a chat the bot answers in
+# (add it with /chat-add). Calls and replies then land in the same chat. Keep false for real use.
+test_mode: false
 # Path to mcp-telegram's dist/index.js; empty = node_modules/@overpod/mcp-telegram
 server: ""

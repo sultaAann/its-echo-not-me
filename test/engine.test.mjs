@@ -125,6 +125,22 @@ test("memory answer needs a number when several questions wait", () => {
   assert.match(readFileSync(join(dir, "chats", "friend_one", "facts.md"), "utf8"), /где учишься\? → О: в универе/);
 });
 
+test("the escalation chat is answered only in test_mode", () => {
+  const owner = join(dir, "config", "owner.yaml");
+  const yaml = readFileSync(owner, "utf8");
+  tg("add", "@owner_call", "--mode", "reply");
+  tg("watch", "--once");
+  const id = push("owner_call", "Me (@owner_call)", "приветики");
+  assert.doesNotMatch(tg("watch", "--once").out, /NEW @owner_call/);
+  tg("seen", "@owner_call", String(id - 1));
+  writeFileSync(owner, yaml + "test_mode: true\n");
+  const out = tg("watch", "--once").out;
+  assert.match(out, /WARN test_mode/);
+  assert.match(out, new RegExp(`NEW @owner_call #${id}`));
+  writeFileSync(owner, yaml);
+  rmSync(join(dir, "chats", "owner_call"), { recursive: true });
+});
+
 test("initiative is limited per day", () => {
   tg("add", "@friend_two", "--mode", "reply");
   tg("set", "@friend_two", "delay_seconds=0,0", "burst_delay_seconds=0,0");

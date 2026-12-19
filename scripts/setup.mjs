@@ -97,12 +97,14 @@ if (!existsSync(OWNER) || (await yes("config/owner.yaml exists. Overwrite?", fal
   const tz = await askValid("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone, isTimezone);
   const [qf, qt] = (await askValid("Quiet hours, no messages from-to", "0-9", isHours)).split("-").map(Number);
   const stop = await askValid("Stop at Claude usage %", "70", isPercent);
+  const testMode = await yes(`Test mode: the bot may also answer in @${esc} (only for testing with two accounts)?`, false);
   const tpl = readFileSync(join(ROOT, "config", "owner.example.yaml"), "utf8")
     .replace(/^self_username:.*$/m, `self_username: "${self}"`)
     .replace(/^escalation_chat:.*$/m, `escalation_chat: "${esc}"`)
     .replace(/^timezone:.*$/m, `timezone: "${tz}"`)
     .replace(/^quiet_hours:.*$/m, `quiet_hours: [${qf}, ${qt}]`)
     .replace(/^usage_stop_percent:.*$/m, `usage_stop_percent: ${Number(stop)}`)
+    .replace(/^test_mode:.*$/m, `test_mode: ${testMode}`)
     .replace(/^# Copy to.*\n/m, "");
   writeFileSync(OWNER, tpl);
 }
